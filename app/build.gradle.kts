@@ -128,6 +128,9 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     lint { abortOnError = false; checkReleaseBuilds = false }
+    // Personal patch, 2026-11-23: the unit tests exercise real org.json round-trips and one 64 MiB LZMA dictionary;
+    // the default test worker heap is too small and android.jar's org.json stubs throw "not mocked".
+    testOptions { unitTests.all { it.maxHeapSize = "2g" } }
 }
 
 dependencies {
