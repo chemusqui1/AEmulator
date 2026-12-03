@@ -80,6 +80,17 @@ jobs:
             -Pkotlin.compiler.execution.strategy=in-process \
             testReleaseUnitTest assembleDebug assembleRelease
 
+      - name: Upload failing test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-results-${{ github.sha }}
+          path: |
+            app/build/test-results/testReleaseUnitTest/**
+            app/build/reports/tests/testReleaseUnitTest/**
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Collect APKs
         run: |
           set -euo pipefail
