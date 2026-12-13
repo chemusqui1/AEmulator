@@ -2016,9 +2016,14 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             // whose display HAL is not here (no hwcomposer: the board's own is parked) gets one frame per ~5 s (screen-timing:
             // framebuffer_updates 1 per 5 s, gpu_frames_submitted 0, 200+ "Waiting for service Exynos.HWCService" in the
             // log). The stand-in must be up before SurfaceFlinger draws, not at zygote as on the 64-bit engine.
-            if (svc.name == "surfaceflinger" && engine == Engine.KK && !legacyFw && img.api in 21..25 &&
+            // Modified for OneAEmu (2026-12-13): Samsung Exynos 4.1-4.4 too. The GT-I9300 4.3 ships libExynosHWCService.so but its
+            // hwcomposer is parked, so nothing registers "Exynos.HWCService"; its users (libstagefright, libtvoutinterface, WFD) wait
+            // 5 s on every lookup ("Waiting for service Exynos.HWCService" 75 times), system_server's threads stall, the Watchdog fires
+            // ("WATCHDOG caused by null") and the UI freezes a few seconds after boot.
+            val exynosHwc = img.api in 16..20 && File(paths.root, "system/lib/libExynosHWCService.so").isFile
+            if (svc.name == "surfaceflinger" && engine == Engine.KK && !legacyFw && (img.api in 21..25 || exynosHwc) &&
                 File(paths.root, "system/framework/aemu-stubs.jar").isFile) {
-                val names = standInNames()
+                val names = if (img.api in 21..25) standInNames() else setOf("Exynos.HWCService")
                 synchronized(procs) { procs.remove("aemu-standin") }?.let { runCatching { it.destroyForcibly() } }
                 if (names.isNotEmpty()) {
                     log("stand-in services before SurfaceFlinger: ${names.joinToString()}")
