@@ -2872,6 +2872,21 @@ static int binder_write_read(struct thr *t, struct sess *s, struct binder_write_
     struct outbuf o = { .p = (uint8_t *)g2h_untagged((abi_ulong)bwr->read_buffer),
                         .cap = (size_t)bwr->read_size, .len = 0, .v8 = (s->proto == 8) };
     int more = 0, from_daemon = 0, waited = 0;
+    /*
+     * Added for OneAEmu (2026-12-13). ★★★ CALLS FOR A BUSY THREAD WAIT UNTIL IT IS FREE.
+     *
+     * The driver never gives a thread new work right after its own call unless that thread waits for a reply (only then can
+     * a nested call of its chain reach it): binder_thread_read takes process work only when the thread has nothing in its own
+     * todo, and BR_TRANSACTION_COMPLETE is there. The daemon does hand work to such a thread, and here it went into the same
+     * read after our confirmation. libbinder leaves on the confirmation with the work still in mIn and runs it inside the
+     * thread's NEXT call, wherever that is. GT-I9300 4.3, 13.12: system_server's Binder_1 in finishReceiver (holding the
+     * ActivityManagerService lock) sends the one-way scheduleTrimMemory and runs getProviderMimeType inside it; that waits
+     * for a provider whose process needs the same lock to publish it. Every system_server thread then stood on that lock,
+     * the Watchdog killed system_server two minutes after every boot ("WATCHDOG caused by null").
+     * So: a thread that sent something in this ioctl, waits for no reply of its own and is still inside a handler (or is not a
+     * pool thread at all) gets only its confirmations; new transactions stay queued until it reads from its pool loop.
+     */
+    const int hold_work = t->sent > 0 && t->pending_sync == 0 && (t->in_txn > 0 || !t->looper);
 
     // ⚠️ Отложенное отдаём НЕ здесь, а после наших подтверждений: в буфере
     // чтения порядок обязан быть [ссылки][BR_TRANSACTION_COMPLETE][работа].
@@ -2932,6 +2947,7 @@ static int binder_write_read(struct thr *t, struct sess *s, struct binder_write_
         // (0x7206 = BR_TRANSACTION_COMPLETE), а следом system_server и zygote.
         // Измерено на телефоне 2026-08-26, сразу после «System now ready».
         uint16_t ty = ((struct sb_hdr *)msg)->type;
+        if (hold_work && ty == SB_R_TRANSACTION && nfds == 0) { dq_push(t, msg, (size_t)n); continue; }
         if ((ty == SB_R_TRANSACTION || ty == SB_R_REPLY) && t->completes > 0) {
             if (nfds == 0) { dq_push(t, msg, (size_t)n); continue; }
             // С описателями отложить нельзя (они уже у нас на руках и в
@@ -2952,7 +2968,7 @@ static int binder_write_read(struct thr *t, struct sess *s, struct binder_write_
         { t->completes--; t->cpl_given++; }
 
     // И только теперь — отложенная чужая работа.
-    if (!t->completes) dq_flush(t, s, &o);
+    if (!t->completes && !hold_work) dq_flush(t, s, &o);
 
     // ★★★ ИНВАРИАНТ ДРАЙВЕРА: на каждую принятую BC_TRANSACTION/BC_REPLY гость
     // обязан получить BR_TRANSACTION_COMPLETE в ЭТОМ ЖЕ заходе в ioctl.
