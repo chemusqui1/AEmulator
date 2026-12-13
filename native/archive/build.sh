@@ -18,7 +18,9 @@ WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 OPT="-O3 -DNDEBUG -fPIC -fvisibility=hidden -fno-stack-protector -D_FORTIFY_SOURCE=0 -DBZ_NO_STDIO -w ${EXTRA_CFLAGS:-}"
 if [ "$MODE" = android ]; then
   ZIG=${ZIG:-python3 -m ziglang}
-  CC="$ZIG cc -target aarch64-linux-musl -fno-unwind-tables -fno-asynchronous-unwind-tables"
+  # -fno-builtin-bcmp: LLVM turns memcmp(...) == 0 into bcmp, which bionic never exported, so dlopen failed on every
+  # Android device ("cannot locate symbol \"bcmp\"") and the importer always fell back to Java
+  CC="$ZIG cc -target aarch64-linux-musl -fno-unwind-tables -fno-asynchronous-unwind-tables -fno-builtin-bcmp"
   JNI_INC=$ARC_DIR/jni
   CF="$OPT"
 else
@@ -53,11 +55,11 @@ if [ "$MODE" = android ]; then
   # undefined imports -> stand-in libc.so (soname libc.so) so that the link resolves; bionic provides the real ones
   UND=$(for o in $(cat "$WORK/objs"); do $ZIG cc -target aarch64-linux-musl --version >/dev/null 2>&1; llvm_nm=1; done; \
         python3 - "$WORK" <<'PY'
-import subprocess, sys, glob
+import os, subprocess, sys, glob
 work = sys.argv[1]
 defs, und = set(), set()
 for o in open(work + "/objs").read().split():
-    out = subprocess.run(["python3", "-m", "ziglang", "objdump", "-t", o], capture_output=True, text=True).stdout
+    out = subprocess.run(os.environ.get("OBJDUMP", "llvm-objdump").split() + ["-t", o], capture_output=True, text=True).stdout
     for line in out.splitlines():
         p = line.split()
         if len(p) >= 2 and "*UND*" in line:
