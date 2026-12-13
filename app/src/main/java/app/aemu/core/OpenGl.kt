@@ -25,6 +25,8 @@ import java.io.File
 object OpenGl {
     /** the armv7 build of the guest driver (native/glbridge/build32-zig.sh) */
     const val ARM32 = "engines/kk/libGLES_aemu.so"
+    /** Added for OneAEmu (2026-12-13): the split-name forwarders to [ARM32] for 4.3 and older (native/glfwd, see TreeFixer.gl) */
+    const val ARM32_FWD = "engines/kk/libGLES_fwd.so"
 
     /** the lowest API level (1.0) */
     const val MIN_API = 1

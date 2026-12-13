@@ -6389,9 +6389,15 @@ class TreeFixer(
                     val bridgeAsset = if (openArm) OpenGl.ARM32 else EngineAssets.X86_I386_GPU_BRIDGE
                     // (a run on the engine's driver put its shim over the firmware's software renderer and set that aside: give it back)
                     if (swOff.isFile) { sw.delete(); swOff.renameTo(sw) }
+                    // Modified for OneAEmu (2026-12-13): up to 4.3, an ARM guest gets libGLES_fwd.so (native/glfwd) under the split names:
+                    // Samsung's 4.3 libEGL loads those three files instead of libGLES_aemu.so, and the 4.3 linker then maps the bridge
+                    // three times with three sets of thread state (GT-I9300 4.3: SurfaceFlinger's GL calls missed its context, black
+                    // screen). The forwarders send every call to the one libGLES_aemu.so.
+                    val splitFwd = openArm && img.arch == GuestArch.ARM && img.api <= 18
+                    val splitNames = setOf("libEGL_aemu.so", "libGLESv1_CM_aemu.so", "libGLESv2_aemu.so")
                     if (gpu) {
                         runCatching {
-                            for (n in x86Names) installAsset(bridgeAsset, File(dir, n))
+                            for (n in x86Names) installAsset(if (splitFwd && n in splitNames) OpenGl.ARM32_FWD else bridgeAsset, File(dir, n))
                             File(dir, "libGLES_bridge.so").delete(); File(dir, "libGLES_split.so").delete()
                         }.onFailure { log("GL: open bridge failed to install: ${it.message}") }
                         // (up to 4.0.4 the bridge is the only impl, later loaders take the last line, the others the one with impl=1; x86 firmware
