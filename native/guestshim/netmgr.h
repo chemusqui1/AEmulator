@@ -136,3 +136,30 @@ EXPORT long sendmsg(int fd, const struct nm_msg *msg, int flags) {
     /* Multicast send with no modem peer succeeds; never echo a ping as an event. */
     return total;
 }
+/* Added for OneAEmu (2026-12-13). recvmsg on the uevent connection (uevent.h). netd's NetlinkListener reads uevents with
+ * uevent_kernel_multicast_uid_recv(): recvmsg with a sockaddr_nl and room for SCM_CREDENTIALS, then a walk over the control
+ * messages that accepts root's credentials only. The connection is an AF_UNIX stream from the app, whose answer is no
+ * kernel's: on a GT-I9300 4.3 the walk read a bad control header at the first battery uevent and netd died with SIGSEGV in
+ * libcutils (every 20 s, restarted, system_server stalling on its socket). Here the message is read with recv() and the
+ * rest is filled in as the kernel would: sender netlink pid 0, group 1, credentials of root. Only descriptors that carry a
+ * netlink-sized name buffer are checked, so other sockets pay nothing. */
+static long sys4(long n, long a, long b, long c, long d);   /* defined further down in aemushim.c */
+EXPORT long recvmsg(int fd, struct nm_msg *msg, int flags) {
+    if (!msg || !msg->name || msg->namelen < sizeof(struct nm_addr) || msg->iovlen < 1 || !msg->iov || !uev_fd(fd)) {
+        long r = sys3(297, fd, (long)msg, flags);
+        return r < 0 ? fail(r) : r;
+    }
+    long n = sys4(291 /* recv */, fd, (long)msg->iov[0].base, msg->iov[0].size, flags & ~0x40000000 /* MSG_CMSG_CLOEXEC */);
+    if (n < 0) return fail(n);
+    struct nm_addr *from = msg->name;
+    from->family = 16; from->pad = 0; from->pid = 0; from->groups = 1;
+    msg->namelen = sizeof(struct nm_addr);
+    /* cmsghdr {len, level SOL_SOCKET, type SCM_CREDENTIALS} + ucred {pid, uid 0, gid 0}: 24 bytes */
+    if (msg->control && msg->controllen >= 24) {
+        unsigned *c = msg->control;
+        c[0] = 24; c[1] = 1; c[2] = 2; c[3] = 0; c[4] = 0; c[5] = 0;
+        msg->controllen = 24;
+    } else msg->controllen = 0;
+    msg->flags = 0;
+    return n;
+}
