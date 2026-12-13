@@ -610,7 +610,15 @@ class TreeFixer(
         // GT-I8260 4.1.2). The board's own audio_policy.<board>.so (audio_policy.msm7627a.so, on libaudiopolicy_sec.so)
         // carries the complete table; the device loads it by ro.board.platform, the emulator's guest loads "default".
         val samsungJb = img.api in 16..17 && (img.skin.contains("TouchWiz", true) || img.skin.contains("Samsung", true))
-        if (img.api >= 16 && !samsungJb) return
+        // Modified for OneAEmu (2026-12-13): firmware that ships no generic policy at all. Samsung 4.4.4 on msm8226 (GT-I9300I
+        // I9300IUBSQA1) and on sc8830 (SM-J100H) carry only audio_policy.<board>.so, which sanitize parks: hw_get_module then
+        // finds no policy, AudioPolicyService runs without a manager and every AudioTrack fails ("Could not get audio output
+        // for stream type 1"), so the guest is silent. The board's own policy is installed as the default one; with it the
+        // GT-I9300I plays sound. A mediaserver crash still goes through GuestVm.swapAudioPolicy as before.
+        val noDefault = img.api >= 16 && engine == Engine.KK && img.arch == GuestArch.ARM &&
+            !File(root, "system/lib/hw/audio_policy.default.so").exists() &&
+            !File(root, "system/.aemu-parked/system#lib#hw#audio_policy.default.so").exists()
+        if (img.api >= 16 && !samsungJb && !noDefault) return
         runCatching {
             val af = File(root, "system/lib/libaudioflinger.so")
             val marker = "getParamFromPolicy".toByteArray(Charsets.ISO_8859_1)
@@ -621,12 +629,12 @@ class TreeFixer(
                 }
                 return false
             }
-            if (!samsungJb && (!af.isFile || !has(af.readBytes()))) return
+            if (!samsungJb && !noDefault && (!af.isFile || !has(af.readBytes()))) return
             val parkedDir = File(root, "system/.aemu-parked")
             val hw = File(root, "system/lib/hw")
             val candidates = (parkedDir.listFiles()?.filter { it.name.startsWith("system#lib#hw#audio_policy.") && it.name.endsWith(".so") && !it.name.endsWith("#audio_policy.default.so") } ?: emptyList()) +
                 (hw.listFiles()?.filter { it.name.startsWith("audio_policy.") && it.name.endsWith(".so") && it.name != "audio_policy.default.so" } ?: emptyList())
-            val vendor = candidates.firstOrNull { has(it.readBytes()) } ?: return
+            val vendor = candidates.firstOrNull { has(it.readBytes()) } ?: (if (noDefault) candidates.firstOrNull() else null) ?: return
             val dst = File(hw, "audio_policy.default.so")
             val bytes = vendor.readBytes()
             if (dst.isFile && dst.length() == bytes.size.toLong() && dst.readBytes().contentEquals(bytes)) return
