@@ -1059,6 +1059,12 @@ class TreeFixer(
                     if (!s.contains("APP_SWITCH") && img.api >= 11) {
                         s += "\n# AEmulator navigation recents keys\nkey 580 APP_SWITCH\nkey 187 APP_SWITCH\nkey 254 APP_SWITCH\n"
                         changed = true
+                    } else if (img.api >= 11 && !Regex("(?m)^\\s*key\\s+580\\s").containsMatchIn(s)) {
+                        // Modified for OneAEmu (2026-12-13): a layout that has APP_SWITCH under another code only. Samsung's 4.4.4
+                        // Generic.kl of the SM-J100H maps 254 (its own recents key) and not 580, the code the bar's recents key
+                        // sends: the guest got keycode 0 and the key did nothing. Only that line is added (DeltaOta.KL_TAIL_580).
+                        s += "\n# AEmulator navigation recents key\nkey 580 APP_SWITCH\n"
+                        changed = true
                     }
                     if (changed) kl.writeText(s)
                 }

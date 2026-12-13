@@ -867,6 +867,7 @@ object DeltaOta {
             if (klHome != 0 || klTail) {
                 var t = String(d, Charsets.ISO_8859_1)
                 if (klTail && t.endsWith(KL_TAIL)) t = t.removeSuffix(KL_TAIL)
+                else if (klTail && t.endsWith(KL_TAIL_580)) t = t.removeSuffix(KL_TAIL_580)
                 if (klHome == 3) t = t.replace("key 102   HOME", "key 102   MOVE_HOME")
                 if (klHome == 1) t = t.replace("key 102 HOME", "key 102 MOVE_HOME")
                 d = t.toByteArray(Charsets.ISO_8859_1)
@@ -932,6 +933,8 @@ object DeltaOta {
     }
 
     private const val KL_TAIL = "\n# AEmulator navigation recents keys\nkey 580 APP_SWITCH\nkey 187 APP_SWITCH\nkey 254 APP_SWITCH\n"
+    /** Added for OneAEmu (2026-12-13): the one-line tail keyLayout() adds when the layout maps APP_SWITCH under another code only */
+    private const val KL_TAIL_580 = "\n# AEmulator navigation recents key\nkey 580 APP_SWITCH\n"
     private val EXEC_WRITTEN = listOf("/system/bin/app_process", "/system/bin/app_process32")
 
     private fun fixes(b: ByteArray): Sequence<Fix> = sequence {
@@ -942,7 +945,7 @@ object DeltaOta {
         if (b.isNotEmpty() && b.size <= 64_000) {
             val kt = String(b, Charsets.ISO_8859_1)
             if (kt.contains("key ")) {
-                val tail = kt.endsWith(KL_TAIL)
+                val tail = kt.endsWith(KL_TAIL) || kt.endsWith(KL_TAIL_580)
                 val homes = listOfNotNull(0, if (kt.contains("key 102   HOME")) 3 else null, if (kt.contains("key 102 HOME")) 1 else null)
                 for (h in homes) for (t in (if (tail) listOf(true, false) else listOf(false)))
                     if (h != 0 || t) yield(Fix(klHome = h, klTail = t))
