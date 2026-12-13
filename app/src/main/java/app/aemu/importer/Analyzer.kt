@@ -145,7 +145,13 @@ class Analyzer(private val ctx: Context, private val paths: VmPaths, private val
         val bannerSettings = runCatching { File(paths.dir, "boot.img").takeIf { it.isFile }?.readBytes() }.getOrNull()
             ?.let { BootImage.withKernelBanner(baseSettings, it) } ?: baseSettings
         // guest taskbar/navigation bar: yes after import for Android desktop builds, no for everything else (the person can change it)
-        val settings = bannerSettings.copy(guestNavBar = skin == "Desktop")
+        // Modified for OneAEmu (2026-12-13): a dual SIM firmware gets the second SIM from the start. Samsung's DUOS 4.4.4 (GT-I9300I,
+        // ro.multisim.simslotcount=2) asks MultiSimTelephonyManager for slot 1 whatever the emulator says: with one SIM the array
+        // has one entry and Contacts, the dialer's call log and MakeSim2DBService died with ArrayIndexOutOfBoundsException.
+        val dualSimFw = ((all["ro.multisim.simslotcount"]?.trim()?.toIntOrNull() ?: 1) >= 2 ||
+            all["persist.radio.multisim.config"]?.trim()?.lowercase() in setOf("dsds", "dsda", "tsts")) &&
+            app.aemu.core.RilStub.secondSlotSupported(api)
+        val settings = bannerSettings.copy(guestNavBar = skin == "Desktop", dualSim = dualSimFw)
 
         writePropsTemplate(deflt, build, api, engine, rc.setprops, arch, buildWins)
 
