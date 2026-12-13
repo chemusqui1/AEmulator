@@ -95,6 +95,18 @@ class SocProfileTest {
         assertEquals("Adreno (TM) 618", SocProfiles.preset("sm7150")?.gpuRenderer)
     }
 
+    // Added for OneAEmu, 2026-12-13
+    @Test fun galaxyS25ChipMatchesWhatAnSmS936bReports() {
+        val r = resolve("sm8750p", guest32 = false)
+        assertEquals(8, r.cpuCount)
+        assertEquals(List(6) { 384_000 to 3_533_000 } + List(2) { 1_018_000 to 4_474_000 }, r.cpuFreqs)
+        assertEquals("Adreno (TM) 830", r.gpuRenderer)
+        assertEquals("SM8750", SocProfiles.preset("sm8750p")?.model)
+        assertTrue(r.cpuinfo.contains("CPU implementer\t: 0x51\n"))
+        assertTrue(r.cpuinfo.contains("CPU variant\t: 0x3\n"))
+        assertTrue(r.cpuinfo.contains(" bf16 rng bti ecv afp rpres"))
+    }
+
     @Test fun tangoImageReportsYellowstoneInCpuinfoWithTheLinesSettingsReads() {
         val r = resolve("", tango = true, api = 19)
         assertTrue(r.cpuinfo.contains("Hardware\t: Yellowstone\n"))
