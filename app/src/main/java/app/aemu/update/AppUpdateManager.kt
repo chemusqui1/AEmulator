@@ -49,10 +49,11 @@ sealed interface UpdateState {
 }
 
 /** Modified for AEmulator Sunset on 2026-09-30: use the fork's releases.
- * Modified for AEmulator Plus on 2026-10-04: use the Plus releases. GPL-3.0; see NOTICE.md. */
+ * Modified for AEmulator Plus on 2026-10-04: use the Plus releases.
+ * Modified for OneAEmu on 2026-12-13: use the OneAEmu releases. GPL-3.0; see NOTICE.md. */
 object AppUpdateManager {
-    private const val RELEASES_API = "https://api.github.com/repos/somerandomusernam2/AEmulator-Plus/releases"
-    private const val GITHUB_REPO_URL = "https://github.com/somerandomusernam2/AEmulator-Plus"
+    private const val RELEASES_API = "https://api.github.com/repos/chemusqui1/AEmulator/releases"
+    private const val GITHUB_REPO_URL = "https://github.com/chemusqui1/AEmulator"
 
     /**
      * Запрос к GitHub API для получения информации о последнем релизе с APK-файлом.
@@ -64,7 +65,7 @@ object AppUpdateManager {
             conn.connectTimeout = 15000
             conn.readTimeout = 15000
             conn.setRequestProperty("Accept", "application/vnd.github+json")
-            conn.setRequestProperty("User-Agent", "AEmulator-Plus-App")
+            conn.setRequestProperty("User-Agent", "OneAEmu-App")
 
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
                 throw Exception("HTTP ${conn.responseCode}: ${conn.responseMessage}")
@@ -150,7 +151,7 @@ object AppUpdateManager {
         // Очищаем старые apk перед новой загрузкой
         updatesDir.listFiles()?.forEach { if (it.extension.equals("apk", ignoreCase = true)) it.delete() }
 
-        val targetFile = File(updatesDir, "aemulator-plus-${release.versionName}.apk")
+        val targetFile = File(updatesDir, "oneaemu-${release.versionName}.apk")
 
         // Fix: cancelling the coroutine did not stop the download. Reads on HttpURLConnection block and ignore
         // coroutine cancellation, so the transfer ran to the end and its progress callbacks flipped the UI back to
@@ -175,7 +176,7 @@ object AppUpdateManager {
                         conn.connectTimeout = 15000
                         conn.readTimeout = 30000
                         conn.instanceFollowRedirects = true
-                        conn.setRequestProperty("User-Agent", "AEmulator-Plus-App")
+                        conn.setRequestProperty("User-Agent", "OneAEmu-App")
 
                         val code = conn.responseCode
                         if (code in listOf(HttpURLConnection.HTTP_MOVED_PERM, HttpURLConnection.HTTP_MOVED_TEMP, 307, 308)) {

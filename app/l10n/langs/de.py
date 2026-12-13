@@ -90,5 +90,5 @@ S = {
     "as_orig_sub": "Schöpfer der Desire-HD- und One-M7-Emulatoren, aus denen das Projekt entstand",
     "as_github": "Quellcode auf GitHub",
     "as_version": "Version %1$s",
-    "as_about": "AEmulator Plus bringt klassische Android-Firmware auf moderne Handys. Kostenlos und quelloffen.",
+    "as_about": "OneAEmu bringt klassische Android-Firmware auf moderne Handys. Kostenlos und quelloffen.",
 }

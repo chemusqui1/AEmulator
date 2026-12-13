@@ -1,3 +1,14 @@
+# OneAEmu modification notice
+
+**OneAEmu** is a modified fork of
+[somerandomusernam2/AEmulator-Plus](https://github.com/somerandomusernam2/AEmulator-Plus),
+tuned for 64-bit-only phones such as the Galaxy S25+ (Snapdragon 8 Elite). It remains
+licensed under the GNU General Public License, version 3; see [LICENSE](LICENSE).
+OneAEmu was derived from AEmulator Plus `0.0.0.3.21`; modifications are dated from
+2026-12-13 and recorded in this repository's Git history, and files modified for OneAEmu
+carry a dated "Modified for OneAEmu" notice. Source code: <https://github.com/chemusqui1/AEmulator>.
+The AEmulator Plus notice below is kept unchanged.
+
 # AEmulator Plus modification notice
 
 **AEmulator Plus** is a modified fork of

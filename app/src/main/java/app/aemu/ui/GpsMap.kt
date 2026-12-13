@@ -97,8 +97,8 @@ class TileCache(private val ctx: Context) {
     }
     private val failed = HashMap<Long, Long>()
     private val userAgent: String = runCatching {
-        "AEmulatorPlus/" + ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName + " (Android emulator GPS picker; +https://github.com/somerandomusernam2/AEmulator-Plus)"
-    }.getOrDefault("AEmulatorPlus (Android emulator GPS picker)")
+        "OneAEmu/" + ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName + " (Android emulator GPS picker; +https://github.com/chemusqui1/AEmulator)"
+    }.getOrDefault("OneAEmu (Android emulator GPS picker)")
 
     private fun key(z: Int, x: Int, y: Int) = (z.toLong() shl 56) or (x.toLong() shl 28) or y.toLong()
 

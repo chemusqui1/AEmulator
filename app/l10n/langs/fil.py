@@ -90,5 +90,5 @@ S = {
     "as_orig_sub": "Gumawa ng mga emulator ng Desire HD at One M7 na pinagmulan ng proyektong ito",
     "as_github": "Source code sa GitHub",
     "as_version": "Bersyon %1$s",
-    "as_about": "Pinapatakbo ng AEmulator Plus ang mga klasikong Android firmware sa mga modernong telepono. Libre at open source.",
+    "as_about": "Pinapatakbo ng OneAEmu ang mga klasikong Android firmware sa mga modernong telepono. Libre at open source.",
 }

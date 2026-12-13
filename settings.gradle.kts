@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "AEmulator-Plus"
+rootProject.name = "OneAEmu"
 include(":app")
