@@ -2480,12 +2480,24 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         log("· SELinux: ${mode.id}" + (SelinuxDaemon.policyFile(paths.root)?.let { ", policy ${it.name}" } ?: if (compiling) ", policy compiled from the firmware's CIL files" else ", no policy file found: the guest loads its own"))
     }
 
+    /**
+     * The KK binder daemon: our own (native/binderd_kk), or the closed original it replaced when run/binderd.orig exists.
+     * run/binderd.legacy keeps our daemon on the original's reference rules (objects announced once, never released).
+     */
+    private fun kkBinderd(): File =
+        if (File(paths.bin, "binderd.orig").exists()) paths.nativeBin("libbinderd_kk_orig.so").also { log("· binderd: the closed original (run/binderd.orig)") }
+        else paths.nativeBin(Engine.KK.binderd)
+
+    private fun kkBinderdEnv(): Map<String, String> =
+        if (File(paths.bin, "binderd.legacy").exists()) mapOf("BINDERD_LEGACY_REFS" to "1").also { log("· binderd: legacy reference rules (run/binderd.legacy)") }
+        else emptyMap()
+
     private fun startBinder() {
         startSelinux()
         prepareBinderGuard()
         val sock = paths.binderSock.absolutePath
         when (engine) {
-            Engine.KK -> spawn("binderd", listOf(paths.nativeBin(engine.binderd).absolutePath, "-s", sock), emptyMap())
+            Engine.KK -> spawn("binderd", listOf(kkBinderd().absolutePath, "-s", sock), kkBinderdEnv())
             Engine.N64 -> {
                 val env = LinkedHashMap<String, String>()
                 if (File(paths.bin, "binder.verbose").exists()) env["AEMU_BINDER_VERBOSE"] = "1"
@@ -2503,7 +2515,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             }
             Engine.GB -> if (File(paths.bin, "binderd.kk").exists()) {
                 // эксперимент: более новый binderd движка KK
-                spawn("binderd", listOf(paths.nativeBin(Engine.KK.binderd).absolutePath, "-s", sock), emptyMap())
+                spawn("binderd", listOf(kkBinderd().absolutePath, "-s", sock), kkBinderdEnv())
             } else {
                 Slot.start(ctx, VmSlots.binderSlotClass(slot), listOf("binderd", "-s", sock), emptyMap(), paths.log("binderd"))
                 log("· binderd started (:binder service)")
