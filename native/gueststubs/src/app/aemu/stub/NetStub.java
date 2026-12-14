@@ -56,13 +56,10 @@ public class NetStub extends NetworkAgent {
             if (b == null) Thread.sleep(1000);
         }
         if (b == null) { System.out.println("aemu-net: службы connectivity нет"); return; }
-        // The service is published before the system is ready. A network that arrives in between reaches the
-        // vendors' additions to ConnectivityService before they are set up (MIUI 10: "WifiAssistant not
-        // initialized", and system_server is gone), so the network is registered once the boot has completed.
-        Method prop = Class.forName("android.os.SystemProperties").getMethod("get", String.class);
-        for (int i = 0; i < 300 && !"1".equals(prop.invoke(null, "sys.boot_completed")); i++) Thread.sleep(500);
         // Службы Ethernet запускаются раньше connectivity: раз её нет сейчас, прошивка её не заводит вовсе. На все
         // вызовы заглушка отвечает «без исключения» и пустым ответом (null, false, 0).
+        // Modified for OneAEmu (2026-12-14): registered now, not after the boot: System UI starts before the boot
+        // completes and its EthernetManager keeps the service it found then (null: TouchWiz 5.1.1 System UI crashed).
         if (ethernet && get.invoke(null, "ethernet") == null) {
             IBinder eth = new android.os.Binder() {
                 @Override protected boolean onTransact(int code, android.os.Parcel data, android.os.Parcel reply, int flags) {
@@ -74,6 +71,11 @@ public class NetStub extends NetworkAgent {
             sm.getMethod("addService", String.class, IBinder.class).invoke(null, "ethernet", eth);
             System.out.println("aemu-net: служба ethernet — заглушка");
         }
+        // The service is published before the system is ready. A network that arrives in between reaches the
+        // vendors' additions to ConnectivityService before they are set up (MIUI 10: "WifiAssistant not
+        // initialized", and system_server is gone), so the network is registered once the boot has completed.
+        Method prop = Class.forName("android.os.SystemProperties").getMethod("get", String.class);
+        for (int i = 0; i < 300 && !"1".equals(prop.invoke(null, "sys.boot_completed")); i++) Thread.sleep(500);
         final Class<?> icm = Class.forName("android.net.IConnectivityManager");
         Object svc = Class.forName("android.net.IConnectivityManager$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
         final Object[] cmHolder = new Object[1];
