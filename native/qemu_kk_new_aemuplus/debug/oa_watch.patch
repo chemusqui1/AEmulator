@@ -1,0 +1,196 @@
+Debug only, not applied by build.sh. Added for OneAEmu (2026-12-14).
+
+OA_WATCH=0xADDR[:LEN] (LEN up to 64 bytes, default 4) in the environment of a qemu-arm process logs every guest
+write into that range to stderr: PC, LR, SP, R0-R5, the thread id and the words around the address. The page is made
+read-only; a write fault on it is reported, the page is opened for that one store and armed again from cpu_exec_loop.
+Set it for one service through the image's qemuArgs (KEY=VALUE tokens become environment variables). This is how the
+store of Samsung's libgui past the end of the engine's buffer handles was found (see SamsungQueueBufferPatch.kt).
+
+Apply after patches/ to try it: patch -p1 < debug/oa_watch.patch, then ninja qemu-arm.
+
+--- a/accel/tcg/user-exec.c
++++ b/accel/tcg/user-exec.c
+@@ -17,6 +17,7 @@
+  * License along with this library; if not, see <http://www.gnu.org/licenses/>.
+  */
+ #include "qemu/osdep.h"
++#include <sys/syscall.h>
+ #include "hw/core/tcg-cpu-ops.h"
+ #include "disas/disas.h"
+ #include "exec/exec-all.h"
+@@ -112,9 +113,91 @@
+ int guest_plog_on(void);
+ void guest_plog(const char *fmt, ...) G_GNUC_PRINTF(1, 2);
+ 
++/*
++ * Added for OneAEmu (2026-12-14). Debug only, off unless OA_WATCH is set: OA_WATCH=0xADDR[:LEN] reports every guest
++ * write into [ADDR, ADDR+LEN) on stderr (the service's run/<name>.log): the writer's PC, LR, R0-R3, thread, and the words
++ * before and after. The page holding ADDR is kept read-only for the host; a write to it faults, is reported when it falls in
++ * the range, the page is given back for that write, and it is protected again at the next exit of the TB loop
++ * (oa_watch_tick, called from cpu_exec_loop). Writes to the page made between that fault and that exit are not seen.
++ */
++static int gw_state = -1;           /* -1 not read yet, 0 off, 1 on */
++static target_ulong gw_lo, gw_hi;
++static volatile int gw_armed, gw_pending;
++static uint32_t gw_old[16];
++static unsigned gw_nw;
++static unsigned long gw_faults, gw_hits;
++
++static void gw_init(void)
++{
++    const char *e = getenv("OA_WATCH");
++    char *end;
++    unsigned long len = 4;
++
++    gw_state = 0;
++    if (!e || !*e) {
++        return;
++    }
++    gw_lo = strtoul(e, &end, 0) & ~(target_ulong)3;
++    if (*end == ':') {
++        len = strtoul(end + 1, NULL, 0);
++    }
++    if (len < 4) {
++        len = 4;
++    }
++    if (len > sizeof(gw_old)) {
++        len = sizeof(gw_old);
++    }
++    gw_hi = gw_lo + len;
++    gw_nw = (unsigned)((len + 3) / 4);
++    if (((gw_hi - 1) ^ gw_lo) & TARGET_PAGE_MASK) {
++        gw_hi = (gw_lo | ~TARGET_PAGE_MASK) + 1;   /* one page only */
++        gw_nw = (unsigned)((gw_hi - gw_lo) / 4);
++    }
++    gw_state = 1;
++    fprintf(stderr, "guest watch: [0x%08lx, 0x%08lx)\n", (unsigned long)gw_lo, (unsigned long)gw_hi);
++}
++
++static void gw_words(char *b, size_t n)
++{
++    size_t o = 0;
++
++    for (unsigned i = 0; i < gw_nw && o + 10 < n; i++) {
++        o += snprintf(b + o, n - o, " %08x", *(const uint32_t *)g2h_untagged(gw_lo + 4 * i));
++    }
++}
++
+ bool handle_sigsegv_accerr_write(CPUState *cpu, sigset_t *old_set,
+                                  uintptr_t host_pc, abi_ptr guest_addr)
+ {
++    if (gw_state > 0 && gw_armed && !((guest_addr ^ gw_lo) & TARGET_PAGE_MASK)) {
++        gw_armed = 0;
++        gw_faults++;
++        if (gw_faults <= 3) {
++            fprintf(stderr, "guest watch: fault %lu at 0x%08lx\n", gw_faults, (unsigned long)guest_addr);
++        }
++        if (guest_addr + 4 > gw_lo && guest_addr < gw_hi) {
++#ifdef TARGET_ARM
++            CPUArchState *env = cpu_env(cpu);
++            char b[16 * 9 + 8];
++
++            cpu_restore_state(cpu, host_pc);
++            gw_words(b, sizeof b);
++            for (unsigned i = 0; i < gw_nw; i++) {
++                gw_old[i] = *(const uint32_t *)g2h_untagged(gw_lo + 4 * i);
++            }
++            gw_hits++;
++            fprintf(stderr, "guest watch: #%lu write 0x%08lx tid %ld PC=0x%08lx LR=0x%08lx SP=0x%08lx "
++                    "R0=0x%08lx R1=0x%08lx R2=0x%08lx R3=0x%08lx R4=0x%08lx R5=0x%08lx (page faults %lu)\n  before:%s\n",
++                    gw_hits, (unsigned long)guest_addr, (long)syscall(SYS_gettid),
++                    (unsigned long)env->regs[15], (unsigned long)env->regs[14], (unsigned long)env->regs[13],
++                    (unsigned long)env->regs[0], (unsigned long)env->regs[1], (unsigned long)env->regs[2],
++                    (unsigned long)env->regs[3], (unsigned long)env->regs[4], (unsigned long)env->regs[5],
++                    gw_faults, b);
++            gw_pending = 1;
++#endif
++        }
++        cpu_exit(cpu);
++    }
+     /*
+      * ★★★ СТОРОЖ: КТО ПИШЕТ В СЛОВО СРАЗУ ПОСЛЕ `blx ip`.
+      *
+@@ -534,6 +617,12 @@
+  */
+ void page_set_flags(target_ulong start, target_ulong last, int flags)
+ {
++    /* OA_WATCH: the guest's own mapping calls re-set the watched page's flags (and its host protection) */
++    if (gw_state > 0 && gw_armed && start <= gw_lo && last >= gw_lo) {
++        gw_armed = 0;
++        fprintf(stderr, "guest watch: page_set_flags(0x%08lx, 0x%08lx, 0x%x) over the watched page, from %p\n",
++                (unsigned long)start, (unsigned long)last, flags, __builtin_return_address(0));
++    }
+     bool reset = false;
+     bool inval_tb = false;
+     /*
+@@ -808,6 +897,56 @@
+  * immediately exited. (We can only return 2 if the 'pc' argument is
+  * non-zero.)
+  */
++/* Added for OneAEmu (2026-12-14): OA_WATCH, see handle_sigsegv_accerr_write */
++void oa_watch_tick(void);
++void oa_watch_tick(void)
++{
++    target_ulong pg, last;
++    PageFlagsNode *p;
++
++    if (unlikely(gw_state < 0)) {
++        gw_init();
++    }
++    if (likely(gw_state <= 0) || gw_armed) {
++        return;
++    }
++    pg = gw_lo & TARGET_PAGE_MASK;
++    last = pg + TARGET_PAGE_SIZE - 1;
++    mmap_lock();
++    if (gw_pending) {
++        /* the write that faulted is done: what it changed */
++        int changed = 0;
++        for (unsigned i = 0; i < gw_nw; i++) {
++            changed |= *(const uint32_t *)g2h_untagged(gw_lo + 4 * i) != gw_old[i];
++        }
++        if (changed) {
++            char b[16 * 9 + 8];
++            gw_words(b, sizeof b);
++            fprintf(stderr, "guest watch:   after:%s\n", b);
++        }
++        gw_pending = 0;
++    }
++    p = pageflags_find(pg, last);
++    {
++        static int said;
++        int f = p ? p->flags : -1;
++        if (p && (p->flags & PAGE_WRITE) && (p->flags & PAGE_WRITE_ORG)) {
++            pageflags_set_clear(pg, last, 0, PAGE_WRITE);
++            if (mprotect(g2h_untagged(pg), TARGET_PAGE_SIZE, PROT_READ | ((p->flags & PAGE_EXEC) ? PROT_EXEC : 0)) == 0) {
++                gw_armed = 1;
++            }
++        }
++        if (said < 3 && (gw_armed || f != -1)) {
++            struct timespec ts;
++            clock_gettime(CLOCK_MONOTONIC, &ts);
++            fprintf(stderr, "guest watch: t=%ld.%03ld\n", (long)ts.tv_sec, ts.tv_nsec / 1000000);
++            said++;
++            fprintf(stderr, "guest watch: page 0x%08lx flags 0x%x armed %d (faults %lu)\n", (unsigned long)pg, f, gw_armed, gw_faults);
++        }
++    }
++    mmap_unlock();
++}
++
+ int page_unprotect(target_ulong address, uintptr_t pc)
+ {
+     PageFlagsNode *p;
+--- a/accel/tcg/cpu-exec.c
++++ b/accel/tcg/cpu-exec.c
+@@ -988,6 +988,11 @@
+         int tb_exit = 0;
+ 
+         while (!cpu_handle_interrupt(cpu, &last_tb)) {
++#ifdef CONFIG_USER_ONLY
++            /* Added for OneAEmu (2026-12-14): OA_WATCH re-arms its page here (accel/tcg/user-exec.c) */
++            extern void oa_watch_tick(void);
++            oa_watch_tick();
++#endif
+             TranslationBlock *tb;
+             vaddr pc;
+             uint64_t cs_base;

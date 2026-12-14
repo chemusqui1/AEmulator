@@ -416,6 +416,7 @@ class TreeFixer(
         parkPlayReady()
         yamahaCodecGuard()
         mediaserverCameraSize()
+        samsungQueueBuffer()
         disableTegraRmInit()
         parkQcomServices()
         // 2026-11-21: also on every start, so a tree imported before these two existed is repaired without a re-import
@@ -958,6 +959,24 @@ class TreeFixer(
             log("mediaserver: CameraService allocation raised from 0x58 to 0x60 bytes to match libcameraservice.so (heap overrun, SIGBUS at start)")
         }
     }.onFailure { log("mediaserver: CameraService size patch failed: ${it.message}") }
+
+    /**
+     * Added for OneAEmu, 2026-12-14. Samsung's 32-bit libgui of some Exynos TouchWiz 5.1.1 builds (Galaxy A5 2016) clears
+     * five words at handle+0x74 of every queued buffer, a field of the Exynos gralloc's handle. The engine's handles are 40
+     * bytes, so the stores zero the next heap object and SurfaceFlinger dies (see [SamsungQueueBufferPatch]). Those
+     * accesses are switched off; the stock library is kept in system/.aemu-parked.
+     */
+    private fun samsungQueueBuffer() = runCatching {
+        val gui = File(root, "system/lib/libgui.so")
+        if (!gui.isFile || isLink(gui)) return@runCatching
+        val d = gui.readBytes()
+        if (SamsungQueueBufferPatch.apply(d) == SamsungQueueBufferPatch.PATCHED) {
+            backupOnce(gui, File(root, "system/.aemu-parked/system#lib#libgui.so"))
+            gui.setWritable(true, true)
+            gui.writeBytes(d)
+            log("libgui: Surface::queueBuffer no longer clears Exynos handle fields past the end of the engine's buffer handles (SurfaceFlinger heap corruption)")
+        }
+    }.onFailure { log("libgui: queueBuffer handle patch failed: ${it.message}") }
 
     /**
      * NVIDIA Tegra firmware (Google Jamboard, Shield, Nexus 9, ...): the vendor libjpeg depends on libnvtvmr.so, whose
