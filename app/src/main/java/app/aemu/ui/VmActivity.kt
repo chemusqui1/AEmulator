@@ -516,7 +516,7 @@ open class VmActivity : ComponentActivity() {
         val useBridge = vm.engine == Engine.KK && s.gpu && !vm.recoveryMode && !vm.nativeUi && vm.img.api < 21
         // the arm64 engine's GLES bridge shows SurfaceFlinger's frames in the same view, straight from the GPU; until
         // the first of them (and with the software renderer) the screen is fb0 as before
-        val direct = vm.engine == Engine.N64 && vm.supportsNativeGpuBridge && s.gpu && !vm.recoveryMode
+        val direct = (vm.engine == Engine.N64 && vm.supportsNativeGpuBridge || vm.kkDirectFrames) && s.gpu && !vm.recoveryMode
         if (direct) {
             surfaceView.holder.setFixedSize(guestW, guestH)
             guest.direct = { app.aemu.core.GlHost.presented() }
@@ -524,8 +524,8 @@ open class VmActivity : ComponentActivity() {
         }
         guestGpuView = useBridge || direct
         surfaceView.visibility = if (guestGpuView) View.VISIBLE else View.GONE
-        guest.passthrough = useBridge
-        guest.bridgeMode = useBridge
+        guest.passthrough = useBridge && !direct
+        guest.bridgeMode = useBridge && !direct
         box.addView(surfaceView, FrameLayout.LayoutParams(-1, -1))
         // the twin of the SurfaceView for a skin that turns the display: hidden (and without a surface) until one does
         textureView = android.view.TextureView(this).apply {

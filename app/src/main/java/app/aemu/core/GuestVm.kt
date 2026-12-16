@@ -163,6 +163,10 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
 
     private val openBridge: Boolean get() = OpenGl.any(ctx, img, paths.dir)
 
+    /** 32-bit engine, ARM firmware on the open bridge: SurfaceFlinger's frame is put on the screen by the host renderer
+     *  (ro.aemu.gl_fb_direct, guest.c present_framebuffer) instead of being read back into fb0 */
+    val kkDirectFrames: Boolean get() = engine == Engine.KK && img.arch == GuestArch.ARM && openBridge && !HyperVGraphics.isTree(paths.root)
+
     /** Added for AEmulator Plus (2026-12-01): the Vulkan bridge is installed and its host (VkHost) listens, see [VulkanBridge] */
     @Volatile private var vkBridge = false
 
@@ -1052,6 +1056,12 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             // nothing; the open bridge only fills the window's buffer, so the composer must post it (fb0 stayed black without this).
             // The closed driver never gets here, which is why the composer reads the property instead of always posting.
             if (glBridge && engine == Engine.KK && img.arch == GuestArch.ARM && !hypervGpu) overrides["debug.aemu.fbpost"] = "1"
+            // the compositor's frame goes to the screen from the host's copy (the view shows it, see VmActivity): the read-back
+            // into the framebuffer buffer is skipped
+            if (glBridge && kkDirectFrames && !File(paths.dir, "nofbdirect").isFile) {
+                overrides["ro.aemu.gl_fb_direct"] = "1"
+                log("GPU bridge: direct framebuffer presentation requested")
+            }
             if (glBridge && hypervGpu) overrides["ro.hardware.egl"] = "hyperv"
         }
         // Added for AEmulator Plus (2026-12-01): the Vulkan bridge (opt in: the "Vulkan renderer" setting), see [VulkanBridge]
