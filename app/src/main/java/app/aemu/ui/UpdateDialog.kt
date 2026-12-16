@@ -44,6 +44,41 @@ fun UpdateDialog(
     onInstall: (File) -> Unit,
     onOpenUrl: (String) -> Unit = {}
 ) {
+    // One UI (2026-12-16): the dialogs without a progress bar are SESL dialogs in the One UI screens
+    if (LocalSeslHost.current) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        when (state) {
+            is UpdateState.Available -> return androidx.compose.runtime.key(state) {
+                val rel = state.release
+                SeslDialog(title = stringResource(R.string.update_available_title),
+                    message = buildString {
+                        append(ctx.getString(R.string.update_available_msg, rel.tagName))
+                        if (rel.sizeBytes > 0) append("\n").append(ctx.getString(R.string.update_size, AppUpdateManager.formatBytes(rel.sizeBytes)))
+                        if (rel.body.isNotBlank()) append("\n\n").append(rel.body.trim())
+                    },
+                    positive = stringResource(R.string.update_btn), negative = stringResource(R.string.update_later),
+                    onPositive = { onStartDownload(rel) }, onDismiss = onDismiss)
+            }
+            is UpdateState.ReadyToInstall -> return androidx.compose.runtime.key(state) {
+                SeslDialog(title = stringResource(R.string.update_ready_title),
+                    message = stringResource(R.string.update_ready_msg, state.release.tagName),
+                    positive = stringResource(R.string.update_install), negative = stringResource(R.string.close),
+                    onPositive = { onInstall(state.file); onDismiss() }, onDismiss = onDismiss)
+            }
+            is UpdateState.UpToDate -> return androidx.compose.runtime.key(state) {
+                SeslDialog(title = stringResource(R.string.update_none_title),
+                    message = stringResource(R.string.update_latest, state.currentVersion) +
+                        (if (state.latestTag.isNotBlank()) "\n" + stringResource(R.string.update_latest_github, state.latestTag) else ""),
+                    positive = stringResource(R.string.ok), neutral = stringResource(R.string.update_open_github),
+                    onPositive = { onDismiss() }, onNeutral = { onOpenUrl(Links.GITHUB); onDismiss() }, onDismiss = onDismiss)
+            }
+            is UpdateState.Error -> return androidx.compose.runtime.key(state) {
+                SeslDialog(title = stringResource(R.string.update_error_title), message = stringResource(R.string.update_error, state.message),
+                    positive = stringResource(R.string.ok), onPositive = { onDismiss() }, onDismiss = onDismiss)
+            }
+            else -> {}
+        }
+    }
     when (state) {
         is UpdateState.Idle -> {}
 

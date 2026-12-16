@@ -1,6 +1,9 @@
 /* AEmulator Plus addition, 2026-11-15: built-in file browser for imports. GPL-3.0; see NOTICE.md. */
 package app.aemu.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -384,7 +387,9 @@ internal fun FileBrowserDialog(
         else if (searching) { searching = false; query = "" }
         else current?.let { go(up(it)) } ?: onDismiss()
     }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        // One UI (2026-12-16): page background, the list in a rounded card, no rules
+        val sesl = LocalSeslHost.current
+        Surface(Modifier.fillMaxSize(), color = if (sesl) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 val dir = current
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -444,10 +449,11 @@ internal fun FileBrowserDialog(
                         FilterChip(selected = hidden, onClick = { hidden = !hidden; AppPrefs.setBrowserHidden(ctx, hidden) },
                             label = { Text(stringResource(R.string.fb_hidden)) })
                     }
-                    Spacer(Modifier.height(4.dp))
-                    HorizontalDivider()
+                    Spacer(Modifier.height(if (sesl) 8.dp else 4.dp))
+                    if (!sesl) HorizontalDivider()
 
-                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(1f).fillMaxWidth().then(if (sesl) Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp)
+                        .clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainer) else Modifier)) {
                         if (dir == null) PlacesList(places, placesLoaded) { go(it) }
                         else FolderList(dir, multiple, folders && !saving, sortKey, asc, hidden, query, selected,
                             onOpen = { go(it) },
@@ -462,7 +468,7 @@ internal fun FileBrowserDialog(
                     }
 
                     if (saving && dir != null) {
-                        HorizontalDivider()
+                        if (!sesl) HorizontalDivider()
                         val name = fileName.trim()
                         val valid = name.isNotEmpty() && !name.contains('/') && name != "." && name != ".."
                         fun save() {
@@ -487,7 +493,11 @@ internal fun FileBrowserDialog(
                             Button(enabled = valid, onClick = { save() }) { Text(stringResource(R.string.save)) }
                         }
                     }
-                    replacing?.let { f ->
+                    if (sesl) replacing?.let { f ->
+                        SeslDialog(title = stringResource(R.string.fb_replace_title), message = stringResource(R.string.fb_replace_text, f.name),
+                            positive = stringResource(R.string.fb_replace), negative = stringResource(R.string.cancel), destructive = true,
+                            onPositive = { replacing = null; onPicked(listOf(Uri.fromFile(f))) }, onDismiss = { replacing = null })
+                    } else replacing?.let { f ->
                         AlertDialog(
                             onDismissRequest = { replacing = null },
                             title = { Text(stringResource(R.string.fb_replace_title)) },
@@ -498,7 +508,7 @@ internal fun FileBrowserDialog(
                     }
 
                     if (multiple && selected.isNotEmpty()) {
-                        HorizontalDivider()
+                        if (!sesl) HorizontalDivider()
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(stringResource(R.string.fb_selected, selected.size), style = MaterialTheme.typography.titleSmall)
