@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu on 2026-12-16: One UI shell of the ROM catalog (SESL toolbar and search); the list is Compose -->
+<dev.oneuiproject.oneui.layout.ToolbarLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/toolbar_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    app:expanded="true"
+    app:title="@string/catalog_title">
+
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/catalog_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+</dev.oneuiproject.oneui.layout.ToolbarLayout>

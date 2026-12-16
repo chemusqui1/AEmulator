@@ -22,6 +22,8 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -29,6 +31,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.lifecycleScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.material3.ScaffoldDefaults
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.platform.LocalContext
@@ -45,18 +54,69 @@ import app.aemu.R
 import app.aemu.catalog.*
 import kotlinx.coroutines.CancellationException
 
-class RomCatalogActivity : ComponentActivity() {
+/** Modified for OneAEmu on 2026-12-16: a One UI (SESL) ToolbarLayout with SESL's search mode around the catalog list. */
+class RomCatalogActivity : androidx.appcompat.app.AppCompatActivity() {
+    private val shell = CatalogShell()
+    private lateinit var toolbar: dev.oneuiproject.oneui.layout.ToolbarLayout
+
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppPrefs.wrap(base))
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { AemuTheme { CatalogScreen(::finish) } }
+        setContentView(R.layout.activity_catalog)
+        toolbar = findViewById(R.id.toolbar_layout)
+        toolbar.showNavigationButtonAsBack = true
+        findViewById<androidx.compose.ui.platform.ComposeView>(R.id.catalog_content).setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSeslHost provides true) { AemuTheme { CatalogScreen(::finish, shell) } }
+        }
+        lifecycleScope.launch { snapshotFlow { shell.title }.collect { toolbar.setTitle(it) } }
+        lifecycleScope.launch { snapshotFlow { shell.canSubmit to shell.loading }.collect { invalidateOptionsMenu() } }
     }
+
+    override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_catalog, menu)
+        return true
+    }
+
+    override fun onPrepareOptionsMenu(menu: android.view.Menu): Boolean {
+        menu.findItem(R.id.menu_submit)?.isVisible = shell.canSubmit
+        menu.findItem(R.id.menu_refresh)?.isEnabled = !shell.loading
+        return super.onPrepareOptionsMenu(menu)
+    }
+
+    override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean = when (item.itemId) {
+        R.id.menu_search -> { startSearch(); true }
+        R.id.menu_submit -> { shell.submit(); true }
+        R.id.menu_refresh -> { shell.refresh(); true }
+        else -> super.onOptionsItemSelected(item)
+    }
+
+    private fun startSearch() = toolbar.startSearchMode(object : dev.oneuiproject.oneui.layout.ToolbarLayout.SearchModeListener {
+        override fun onQueryTextSubmit(query: String?): Boolean = true
+        override fun onQueryTextChange(newText: String?): Boolean { shell.query = newText.orEmpty(); return true }
+        override fun onSearchModeToggle(searchView: androidx.appcompat.widget.SearchView, isActive: Boolean) {
+            searchView.queryHint = getString(R.string.catalog_search_hint)
+            shell.searching = isActive
+            if (!isActive) shell.query = ""
+        }
+    })
+}
+
+/** The catalog's state the One UI toolbar shows or drives (title, search, submit, refresh). */
+class CatalogShell {
+    val searchingState = mutableStateOf(false)
+    var searching by searchingState
+    val queryState = mutableStateOf("")
+    var query by queryState
+    var title by mutableStateOf("")
+    var canSubmit by mutableStateOf(false)
+    var loading by mutableStateOf(false)
+    var submit: () -> Unit = {}
+    var refresh: () -> Unit = {}
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CatalogScreen(onBack: () -> Unit) {
+private fun CatalogScreen(onBack: () -> Unit, shell: CatalogShell? = null) {
     val ctx = LocalContext.current
     // The catalog source is fixed: it cannot be changed or seen in the UI.
     val source = CatalogUrls.DEFAULT
@@ -69,8 +129,10 @@ private fun CatalogScreen(onBack: () -> Unit) {
     var selectedSub by rememberSaveable { mutableIntStateOf(-1) }
     var submitting by rememberSaveable { mutableStateOf(false) }
     // search across every variant and folder; while it is open the results replace the section / folder navigation
-    var searching by rememberSaveable { mutableStateOf(false) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val searchingState: MutableState<Boolean> = shell?.searchingState ?: rememberSaveable { mutableStateOf(false) }
+    val queryState: MutableState<String> = shell?.queryState ?: rememberSaveable { mutableStateOf("") }
+    var searching by searchingState
+    var query by queryState
     val searchFocus = remember { FocusRequester() }
     val searchActive = searching && query.isNotBlank()
     val hits = remember(catalog, query) { if (searching) catalog?.search(query).orEmpty() else emptyList() }
@@ -121,7 +183,10 @@ private fun CatalogScreen(onBack: () -> Unit) {
     val sub = section?.subsections?.getOrNull(selectedSub)
     // one level up: folder -> section -> index
     val goUp: () -> Unit = { if (selectedSub >= 0) selectedSub = -1 else selectedSection = -1 }
-    BackHandler(enabled = searching || selectedSection >= 0) { if (searching) { searching = false; query = "" } else goUp() }
+    // in the One UI shell the toolbar's search mode handles Back while searching
+    BackHandler(enabled = if (shell != null) !searching && selectedSection >= 0 else searching || selectedSection >= 0) {
+        if (searching) { searching = false; query = "" } else goUp()
+    }
     LaunchedEffect(searching) { if (searching) runCatching { searchFocus.requestFocus() } }
     LaunchedEffect(source, revision) {
         loading = true
@@ -136,7 +201,20 @@ private fun CatalogScreen(onBack: () -> Unit) {
         catch (e: Exception) { error = e.userMessage(ctx) }
         finally { loading = false }
     }
-    Scaffold(topBar = {
+    if (shell != null) {
+        val title = sub?.name ?: section?.name?.ifEmpty { stringResource(R.string.catalog_roms) } ?: stringResource(R.string.catalog_title)
+        SideEffect {
+            shell.title = title; shell.canSubmit = apiBase != null; shell.loading = loading
+            shell.submit = { submitting = true }
+            shell.refresh = { selectedSection = -1; selectedSub = -1; revision++ }
+        }
+    }
+    val interop = androidx.compose.ui.platform.rememberNestedScrollInteropConnection()
+    Scaffold(
+        modifier = if (shell != null) Modifier.nestedScroll(interop) else Modifier,
+        containerColor = if (shell != null) Color.Transparent else MaterialTheme.colorScheme.background,
+        contentWindowInsets = if (shell != null) WindowInsets(0) else ScaffoldDefaults.contentWindowInsets,
+        topBar = { if (shell == null)
         TopAppBar(title = {
             if (searching) TextField(
                 value = query, onValueChange = { query = it }, singleLine = true,
@@ -206,10 +284,13 @@ private fun CatalogScreen(onBack: () -> Unit) {
                             }
                         }
                     }
-                } else if (section == null) list.sections.forEachIndexed { sectionIndex, entry ->
-                    item(key = "section-$sectionIndex") {
-                        Card(Modifier.fillMaxWidth()) {
-                            ListItem(modifier = Modifier.clickable { selectedSection = sectionIndex },
+                } else if (section == null) item(key = "sections") {
+                    // Modified for OneAEmu on 2026-12-16: the sections as one One UI group (rows on a rounded card)
+                    SeslGroup(null) {
+                        list.sections.forEachIndexed { sectionIndex, entry ->
+                            if (sectionIndex > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            ListItem(modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedSection = sectionIndex },
+                                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                 headlineContent = { Text(entry.name.ifEmpty { stringResource(R.string.catalog_roms) },
                                     style = MaterialTheme.typography.titleMedium) },
                                 supportingContent = {
@@ -243,10 +324,12 @@ private fun CatalogScreen(onBack: () -> Unit) {
                         }
                     }
                     // sub categories are folders, like the sections themselves
-                    section.subsections.forEachIndexed { subIndex, entry ->
-                        item(key = "sub-$subIndex") {
-                            Card(Modifier.fillMaxWidth()) {
-                                ListItem(modifier = Modifier.clickable { selectedSub = subIndex },
+                    if (section.subsections.isNotEmpty()) item(key = "subs") {
+                        SeslGroup(null) {
+                            section.subsections.forEachIndexed { subIndex, entry ->
+                                if (subIndex > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                                ListItem(modifier = Modifier.clip(RoundedCornerShape(20.dp)).clickable { selectedSub = subIndex },
+                                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     headlineContent = { Text(entry.name, style = MaterialTheme.typography.titleMedium) },
                                     supportingContent = { Text(pluralStringResource(R.plurals.catalog_rom_count, entry.roms.size, entry.roms.size)) },
                                     trailingContent = { Icon(Icons.Rounded.ChevronRight, null) })
