@@ -2573,6 +2573,7 @@ open class VmActivity : ComponentActivity() {
                     val code = when (button) {
                         NavButton.HOME -> vm.input.homeCode
                         NavButton.CENTER -> vm.input.centerCode
+                        NavButton.RECENTS -> vm.input.recentsCode
                         else -> button.scanCode
                     }
                     key(button, code) {
@@ -2731,6 +2732,7 @@ open class VmActivity : ComponentActivity() {
         val code = when (button) {
             NavButton.HOME -> vm.input.homeCode
             NavButton.CENTER -> vm.input.centerCode
+            NavButton.RECENTS -> vm.input.recentsCode
             else -> button.scanCode
         }
         val view = androidx.compose.ui.platform.LocalView.current

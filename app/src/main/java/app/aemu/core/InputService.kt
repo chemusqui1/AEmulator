@@ -843,11 +843,18 @@ class InputService(private val paths: VmPaths, private val log: (String) -> Unit
      */
     @Volatile var homeCode = KEY_HOME
     @Volatile var centerCode = NavButton.CENTER.scanCode
+    /**
+     * Added for OneAEmu (2026-12-16): the recents key. 580 where the firmware's layout maps it to APP_SWITCH (the engine
+     * adds that line where 580 is free); otherwise the first code that is APP_SWITCH. Samsung's 5.x/6.0 Generic.kl maps
+     * 580 to its own APPSELECT and recents to 254 (A5 2016, S6): the bar's key reached the launcher and nothing opened.
+     */
+    @Volatile var recentsCode = KEY_APPSELECT
 
     fun detectHome(root: java.io.File) {
         val dir = java.io.File(root, "system/usr/keylayout")
         var foundHome = false
         var foundCenter = false
+        var foundRecents = false
         for (n in listOf("Generic.kl", "qwerty.kl")) {
             val codes = runCatching { java.io.File(dir, n).readLines() }.getOrNull() ?: continue
             val home = codes.firstNotNullOfOrNull { l ->
@@ -860,6 +867,16 @@ class InputService(private val paths: VmPaths, private val log: (String) -> Unit
                 if (p.size >= 3 && p[0] == "key" && p[2] == "DPAD_CENTER") p[1].toIntOrNull() else null
             }
             if (center != null && !foundCenter) { centerCode = center; foundCenter = true }
+            val switches = codes.mapNotNull { l ->
+                val p = l.trim().split(Regex("\\s+"))
+                if (p.size >= 3 && p[0] == "key") p[1].toIntOrNull()?.let { it to p[2] } else null
+            }
+            if (!foundRecents && switches.isNotEmpty()) {
+                val at580 = switches.firstOrNull { it.first == KEY_APPSELECT }?.second
+                val other = switches.firstOrNull { it.second == "APP_SWITCH" }?.first
+                if (at580 != null && at580 != "APP_SWITCH" && other != null) recentsCode = other
+                foundRecents = true
+            }
         }
         keyAlias = if (legacyMouseButton) legacyKeyAliases(dir) else emptyMap()
     }
@@ -938,7 +955,7 @@ class InputService(private val paths: VmPaths, private val log: (String) -> Unit
                 api >= 11 -> {
                     // One key only: 580, 187 and 254 all map to APP_SWITCH (TreeFixer), and each press toggles
                     // recents, so sending all three opened it and closed it again at once
-                    key(KEY_APPSELECT, true); Thread.sleep(80); key(KEY_APPSELECT, false)
+                    key(recentsCode, true); Thread.sleep(80); key(recentsCode, false)
                 }
                 else -> {
                     home(true); Thread.sleep(600); home(false)
