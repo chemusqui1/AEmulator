@@ -121,6 +121,25 @@ public final class WifiStub {
     // IBinder of ConnectivityService, once system_server has published it
     private static volatile IBinder connectivity;
 
+    /**
+     * Added for OneAEmu (2026-12-16): System UI has a process, so system_server is past PHASE_SYSTEM_SERVICES_READY (500).
+     * Asked from ActivityManager: under the translator /proc/<pid>/cmdline keeps the translator's arguments, not the
+     * process name the guest set.
+     */
+    private static boolean systemUiStarted() {
+        try {
+            Object am = Refl.callStatic(Refl.cls("android.app.ActivityManagerNative"), "getDefault");
+            Object list = am == null ? null : am.getClass().getMethod("getRunningAppProcesses").invoke(am);
+            if (!(list instanceof java.util.List)) return false;
+            for (Object info : (java.util.List<?>) list) {
+                Object name = info == null ? null : info.getClass().getField("processName").get(info);
+                if ("com.android.systemui".equals(name)) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
     private static boolean bootCompleted() {
         try {
             Object v = Refl.callStatic(Refl.cls("android.os.SystemProperties"), "get", "sys.boot_completed");
@@ -151,11 +170,21 @@ public final class WifiStub {
         // bar through the broadcasts of LegacyWifi.
         final boolean leaveName = Refl.SDK < 14;
         if (leaveName) Refl.log("Gingerbread: \"wifi\" is left to the framework's own service (its servicemanager refuses a second one)");
+        // Added for OneAEmu (2026-12-16): on 5.0 - 7.1 the name stays with the framework's own service until System UI has a
+        // process. Samsung's 6.0.1 system_server (Galaxy S6, G920F) casts ServiceManager.getService("wifi") to WifiServiceImpl in
+        // WifiHs20ServiceImpl.systemServiceReady (boot phase 500); with our proxy there it threw ClassCastException and
+        // system_server died while booting. Nothing outside system_server asks for "wifi" before System UI.
+        boolean holdName = Refl.SDK >= 21 && Refl.SDK < 26;
+        if (holdName) Refl.log("\"wifi\" is left to the framework's own service until System UI starts");
         for (;;) {
-            IBinder seen = svc != null && !leaveName ? checkService("wifi") : null;
+            if (holdName && (systemUiStarted() || System.currentTimeMillis() - started > 300000L)) {
+                holdName = false;
+                Refl.log("System UI started: taking \"wifi\"");
+            }
+            IBinder seen = svc != null && !leaveName && !holdName ? checkService("wifi") : null;
             boolean ours = isOurs(seen, svc);
             boolean again = ours && forced < 100 && ++loops % 10 == 0 && System.currentTimeMillis() - started < 600000L;
-            if (svc != null && !leaveName && refused < 5 && (!ours || again)) {
+            if (svc != null && !leaveName && !holdName && refused < 5 && (!ours || again)) {
                 try {
                     addService("wifi", svc);
                     if (!ours) {
