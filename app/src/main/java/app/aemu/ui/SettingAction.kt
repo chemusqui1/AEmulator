@@ -33,7 +33,7 @@ internal fun SettingAction(
         headlineContent = { Text(title, color = accent) },
         supportingContent = {
             Column {
-                Text(description)
+                SettingText(description)
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp)) }
             }
         },

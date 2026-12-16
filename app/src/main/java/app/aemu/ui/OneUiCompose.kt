@@ -3,12 +3,16 @@
 package app.aemu.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.remember
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
@@ -75,7 +79,7 @@ fun SeslSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Bo
 
 /** What the One UI VM settings screen and the settings content share: the tab's category, Save and whether it may. */
 internal class VmSettingsEmbed {
-    var category by mutableStateOf(SettingsCategory.ALL)
+    var category by mutableStateOf(SettingsCategory.SCREEN)
     var canSave by mutableStateOf(true)
     var save: () -> Unit = {}
 }
@@ -192,7 +196,7 @@ fun SeslFullScreen(title: String, onBack: () -> Unit, content: @Composable Colum
         }
         androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().navigationBarsPadding()) {
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().navigationBarsPadding().imePadding()) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(200.dp),
                     contentAlignment = androidx.compose.ui.Alignment.Center) {
                     Text(title, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, color = onBg,
@@ -258,5 +262,44 @@ fun SeslMultiChoiceDialog(title: String, items: List<String>, checked: List<Bool
             .create()
         d.show()
         onDispose { d.setOnCancelListener(null); d.dismiss() }
+    }
+}
+
+/**
+ * A setting's description. In the One UI screens a long one shows its first sentence (two lines at most) and an
+ * info mark; touching it shows the whole text in a SESL dialog, as Samsung's own settings do. Elsewhere: the text.
+ */
+@Composable
+fun SettingText(text: String) {
+    if (!LocalSeslHost.current || text.length <= LONG_TEXT) { Text(text); return }
+    var open by remember { mutableStateOf(false) }
+    val cut = Regex("""\.(\s|$)""").find(text)?.range?.first
+    val short = if (cut != null && cut in 20..LONG_TEXT) text.substring(0, cut + 1) else text
+    Row(Modifier.clickable { open = true }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+        Text(short, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false))
+        androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Info, null,
+            Modifier.padding(start = 6.dp).size(18.dp), tint = MaterialTheme.colorScheme.primary)
+    }
+    if (open) SeslDialog(null, message = text, positive = stringResource(R.string.ok), onPositive = { open = false }, onDismiss = { open = false })
+}
+
+private const val LONG_TEXT = 110
+
+/**
+ * A group of settings that in the One UI screens is one row (its [title] and a [summary] of what is set) opening
+ * its own page, like Samsung's sub-settings. Elsewhere the settings are shown in place.
+ */
+@Composable
+fun SeslSubPage(title: String, summary: String?, content: @Composable ColumnScope.() -> Unit) {
+    if (!LocalSeslHost.current) { Column(content = content); return }
+    var open by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clickable { open = true }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        if (!summary.isNullOrEmpty()) Text(summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary,
+            maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+    if (open) SeslFullScreen(title, { open = false }) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalInSeslGroup provides true) { SeslGroup(null) { content() } }
     }
 }

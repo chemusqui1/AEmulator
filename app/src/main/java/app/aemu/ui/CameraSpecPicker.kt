@@ -63,16 +63,21 @@ fun CameraSpecPicker(spec: CameraSpec, set: (CameraSpec) -> Unit) {
         val current = spec.lens(index, lens.caps.facing)
         val resolved = CameraSpecResolver.resolve(lens.caps, current)
         val name = stringResource(R.string.vs_camera_lens, index, stringResource(if (front) R.string.vs_camera_front else R.string.vs_camera_rear), lens.id)
-        ListItem(
-            headlineContent = { Text(name) },
-            supportingContent = {
-                Text(stringResource(R.string.vs_camera_summary, "%.1f".format(resolved.picture.mp), resolved.picture.toString(),
-                    resolved.preview.toString(), resolved.video.toString(), resolved.fps.hi / 1000, resolved.zoomRatios.last() / 100f))
-            },
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        )
-        HostDetails(lens)
-        if (spec.custom) LensControls(lens, index, current, spec, set)
+        val summary = stringResource(R.string.vs_camera_summary, "%.1f".format(resolved.picture.mp), resolved.picture.toString(),
+            resolved.preview.toString(), resolved.video.toString(), resolved.fps.hi / 1000, resolved.zoomRatios.last() / 100f)
+        // One UI: each lens is a row with its summary; what the phone has and the custom values are on its page
+        if (LocalSeslHost.current) SeslSubPage(name, summary) {
+            HostDetails(lens)
+            if (spec.custom) LensControls(lens, index, current, spec, set)
+        } else {
+            ListItem(
+                headlineContent = { Text(name) },
+                supportingContent = { Text(summary) },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            )
+            HostDetails(lens)
+            if (spec.custom) LensControls(lens, index, current, spec, set)
+        }
     } }
 }
 

@@ -863,4 +863,6 @@
     <string name="about_by">By %1$s</string>
     <string name="about_credits">Credits</string>
     <string name="about_credits_text">OneAEmu builds on the work of others:</string>
+    <string name="vs_wifi_networks">Wi-Fi networks</string>
+    <string name="vs_sim_details">Operator and number</string>
 </resources>

@@ -64,13 +64,34 @@ private fun SpoofNumberField(label: String, value: Int, unset: Int, suffix: Stri
  */
 @Composable
 internal fun BatterySpoofSettings(s: VmSettings, set: (VmSettings) -> Unit) {
+    if (!LocalSeslHost.current) {
+        ListItem(
+            headlineContent = { Text(stringResource(R.string.vs_battery_spoof)) },
+            supportingContent = { Text(stringResource(R.string.vs_battery_spoof_sub)) },
+            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        )
+        BatteryFields(s, set)
+        return
+    }
+    // One UI: one row saying what is set, the fields on their own page
+    val parts = listOfNotNull(
+        BatteryTech.parse(s.batteryTech)?.label,
+        s.batteryMah.takeIf { it > 0 }?.let { "$it mAh" },
+        s.batteryMv.takeIf { it > 0 }?.let { "$it mV" },
+        s.batteryTempC10.takeIf { it != BatterySpoof.AUTO_TEMP }?.let { "%.1f °C".format(it / 10.0) },
+        s.batteryCycles.takeIf { it >= 0 }?.let { "$it ×" },
+    )
+    SeslSubPage(stringResource(R.string.vs_battery_spoof), parts.joinToString(" · ").ifEmpty { stringResource(R.string.vs_spoof_default) }) {
+        Text(stringResource(R.string.vs_battery_spoof_sub), style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        BatteryFields(s, set)
+    }
+}
+
+@Composable
+private fun BatteryFields(s: VmSettings, set: (VmSettings) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val tech = BatteryTech.parse(s.batteryTech)
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.vs_battery_spoof)) },
-        supportingContent = { Text(stringResource(R.string.vs_battery_spoof_sub)) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-    )
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_battery_tech)) },
         trailingContent = {
@@ -148,6 +169,7 @@ internal fun DisplaySpoofSettings(s: VmSettings, api: Int, set: (VmSettings) -> 
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
+    if (api < 24 && LocalSeslHost.current) return
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_hdr)) },
         supportingContent = { Text(stringResource(if (api >= 24) R.string.vs_hdr_sub else R.string.vs_hdr_old)) },

@@ -70,6 +70,15 @@ private fun SimFields(title: String, sim: SimCard, presets: List<OperatorMenuEnt
 
     Toggle(title, stringResource(R.string.vs_sim_present_sub), sim.present) { set(sim.copy(present = it)) }
     if (!sim.present) return
+    // One UI: operator and number on their own page, summed up in one row
+    if (LocalSeslHost.current) SeslSubPage(stringResource(R.string.vs_sim_details),
+        listOf(sim.operator.ifEmpty { SimCard.DEFAULT_OPERATOR }, sim.number).filter { it.isNotEmpty() }.joinToString(" · ")) {
+        SimDetailFields(sim, partial, presets, set)
+    } else SimDetailFields(sim, partial, presets, set)
+}
+
+@Composable
+private fun SimDetailFields(sim: SimCard, partial: Boolean, presets: List<OperatorMenuEntry>, set: (SimCard) -> Unit) {
     OperatorPicker(sim, presets) { p ->
         set(if (p == null) sim.copy(operator = "", mcc = "", mnc = "") else sim.copy(operator = p.name, mcc = p.mcc, mnc = p.mnc))
     }
@@ -102,7 +111,7 @@ private fun OperatorPicker(sim: SimCard, presets: List<OperatorMenuEntry>, pick:
 
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_sim_preset)) },
-        supportingContent = { Text(stringResource(R.string.vs_sim_preset_sub)) },
+        supportingContent = { SettingText(stringResource(R.string.vs_sim_preset_sub)) },
         trailingContent = {
             Box {
                 TextButton(onClick = { open = true }) {

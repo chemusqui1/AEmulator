@@ -965,4 +965,6 @@
     <string name="about_by">Por %1$s</string>
     <string name="about_credits">Créditos</string>
     <string name="about_credits_text">OneAEmu se apoya en el trabajo de otros:</string>
+    <string name="vs_wifi_networks">Redes Wi-Fi</string>
+    <string name="vs_sim_details">Operador y número</string>
 </resources>

@@ -100,7 +100,7 @@ internal fun PartitionImportSection(img: GuestImage, busy: Boolean, setBusy: (Bo
     ListItem(
         modifier = Modifier.fillMaxWidth(),
         headlineContent = { Text(stringResource(R.string.vm_import_partition_headline)) },
-        supportingContent = { Text(message ?: stringResource(R.string.vm_import_partition_sub)) },
+        supportingContent = { message?.let { Text(it) } ?: SettingText(stringResource(R.string.vm_import_partition_sub)) },
         trailingContent = {
             TextButton(enabled = !busy && !picking, onClick = { picking = true; pickPartition.launch(arrayOf("*/*")) }) {
                 Text(stringResource(R.string.vm_import_partition_button))

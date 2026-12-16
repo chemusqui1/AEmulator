@@ -314,7 +314,7 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
                     var driverEditor by remember { mutableStateOf(false) }
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.vkd_title)) },
-                        supportingContent = { Text(stringResource(R.string.vkd_sub)) },
+                        supportingContent = { SettingText(stringResource(R.string.vkd_sub)) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         modifier = Modifier.fillMaxWidth().clickable { driverEditor = true },
                     )
@@ -421,7 +421,10 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
                 if (img.api in 9..25) Toggle(stringResource(R.string.vs_no_sensors), stringResource(R.string.vs_no_sensors_sub), img.sensorsOff(s)) { s = s.copy(disableSensors = it) }
                 if (wifiOffered) {
                     Toggle(stringResource(R.string.vs_wifi), stringResource(R.string.vs_wifi_sub), s.wifi) { s = s.copy(wifi = it) }
-                    if (s.wifi) WifiFields(s, img.api) { s = it }
+                    if (s.wifi && LocalSeslHost.current) SeslSubPage(stringResource(R.string.vs_wifi_networks),
+                        (listOf(s.wifiSsid) + s.wifiExtra.map { it.ssid }).map { it.ifEmpty { WifiEmu.DEFAULT_SSID } }.joinToString(", ")) {
+                        WifiFields(s, img.api) { s = it }
+                    } else if (s.wifi) WifiFields(s, img.api) { s = it }
                 }
                 Toggle(stringResource(R.string.vs_folder_share), stringResource(R.string.vs_folder_share_sub), s.folderShare) { on ->
                     if (on && !FileAccess.granted(ctx)) {
@@ -450,8 +453,8 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
                     label = { Text(stringResource(R.string.vs_kernel)) }, placeholder = { Text(VmSettings.defaultKernel(img.api, guestRoot)) },
                     supportingText = { Text(stringResource(R.string.vs_kernel_sub)) }, singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
-                Text(stringResource(R.string.vs_kernel_build), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
-                Text(stringResource(R.string.vs_kernel_build_sub), style = MaterialTheme.typography.bodySmall)
+                val kernelResult = VmSettings.procVersion(s, img.api, guestKernelDate, guestRoot).trim()
+                @Composable fun KernelBuildFields() {
                 FieldPair({ m ->
                     OutlinedTextField(value = s.kernelBranch, onValueChange = { v -> s = s.copy(kernelBranch = VmSettings.cleanToken(v, VmSettings.TOKEN_MAX)) },
                         label = { Text(stringResource(R.string.vs_kernel_branch), maxLines = 1) }, placeholder = { Text("master") }, singleLine = true,
@@ -488,7 +491,17 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
                         label = { Text(stringResource(R.string.vs_kernel_date), maxLines = 1) }, placeholder = { Text(guestKernelDate) }, singleLine = true,
                         modifier = m)
                 })
-                Text(stringResource(R.string.vs_kernel_preview) + " " + VmSettings.procVersion(s, img.api, guestKernelDate, guestRoot).trim(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                Text(stringResource(R.string.vs_kernel_preview) + " " + kernelResult, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                }
+                if (LocalSeslHost.current) SeslSubPage(stringResource(R.string.vs_kernel_build), kernelResult) {
+                    Text(stringResource(R.string.vs_kernel_build_sub), style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                    KernelBuildFields()
+                } else {
+                Text(stringResource(R.string.vs_kernel_build), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
+                Text(stringResource(R.string.vs_kernel_build_sub), style = MaterialTheme.typography.bodySmall)
+                    KernelBuildFields()
+                }
                 StoragePicker(s) { s = it }
                 SdCardPicker(s) { s = it }
                 BatterySpoofSettings(s) { s = it }
@@ -560,7 +573,8 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
                 if (s.gpu && img.arch == app.aemu.core.GuestArch.ARM && img.api in 14..22) Toggle(stringResource(R.string.vs_fb_copy), stringResource(R.string.vs_fb_copy_sub), s.fbCopy) { s = s.copy(fbCopy = it) }
                 if (img.api >= 26) Toggle(stringResource(R.string.vs_sf_tombstone), stringResource(R.string.vs_sf_tombstone_sub), s.sfTombstone) { s = s.copy(sfTombstone = it) }
                 val avbSupported = img.api >= AvbState.MIN_API
-                SettingsChoiceRow(
+                // One UI: what this firmware cannot use is left out instead of shown greyed out
+                if (avbSupported || !LocalSeslHost.current) SettingsChoiceRow(
                     title = stringResource(R.string.vs_avb_state),
                     description = if (avbSupported) stringResource(R.string.vs_avb_state_sub)
                     else stringResource(R.string.vs_avb_state_unsupported, img.api),
@@ -591,7 +605,8 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
         androidx.compose.runtime.CompositionLocalProvider(LocalInSeslGroup provides true) {
             Column(Modifier.fillMaxSize().nestedScroll(interop).verticalScroll(scrollState)
                 .padding(start = 10.dp, end = 10.dp, top = 12.dp).navigationBarsPadding().imePadding()) {
-                categories.forEach { c -> SeslGroup(stringResource(c.titleRes)) { RenderCategoryContent(c) } }
+                // the tab already names the category, so its group has no title of its own
+                categories.forEach { c -> SeslGroup(if (categories.size > 1) stringResource(c.titleRes) else null) { RenderCategoryContent(c) } }
                 Spacer(Modifier.height(24.dp))
             }
         }
@@ -783,7 +798,7 @@ private fun SectionTitle(text: String) {
 internal fun Toggle(title: String, sub: String, on: Boolean, set: (Boolean) -> Unit) {
     ListItem(
         headlineContent = { Text(title) },
-        supportingContent = { Text(sub) },
+        supportingContent = { SettingText(sub) },
         // on a One UI (SESL) screen the switch is SESL's own; elsewhere (the VM's windows) Material's
         trailingContent = { if (LocalSeslHost.current) SeslSwitch(on, set) else Switch(checked = on, onCheckedChange = set) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -863,7 +878,7 @@ private fun SignalPicker(bars: Int, set: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_wifi_signal)) },
-        supportingContent = { Text(stringResource(R.string.vs_wifi_signal_sub)) },
+        supportingContent = { SettingText(stringResource(R.string.vs_wifi_signal_sub)) },
         trailingContent = {
             Box {
                 TextButton(onClick = { open = true }) { Text(signalBars(bars)) }
@@ -924,7 +939,7 @@ private fun WifiFields(s: VmSettings, api: Int, set: (VmSettings) -> Unit) {
 
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_wifi_count)) },
-        supportingContent = { Text(stringResource(R.string.vs_wifi_count_sub)) },
+        supportingContent = { SettingText(stringResource(R.string.vs_wifi_count_sub)) },
         trailingContent = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(enabled = s.wifiExtra.isNotEmpty(), onClick = { set(s.copy(wifiExtra = s.wifiExtra.dropLast(1))) }) { Text("−") }
@@ -1165,7 +1180,7 @@ internal fun <T> SettingsChoiceRow(
 
     ListItem(
         headlineContent = { Text(title) },
-        supportingContent = { Text(description) },
+        supportingContent = { SettingText(description) },
         trailingContent = {
             Box {
                 TextButton(onClick = { open = true }, enabled = enabled) { Text(label(value)) }
@@ -1191,7 +1206,7 @@ private fun RamTypePicker(s: VmSettings, set: (VmSettings) -> Unit) {
     val type = RamType.parse(s.ramType)
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_ram_type)) },
-        supportingContent = { Text(stringResource(R.string.vs_ram_type_sub)) },
+        supportingContent = { SettingText(stringResource(R.string.vs_ram_type_sub)) },
         trailingContent = {
             Box {
                 TextButton(onClick = { menu = true }) { Text(type?.label ?: stringResource(R.string.vs_ram_type_auto)) }
@@ -1281,7 +1296,7 @@ private fun GyroLockPicker(mode: Int, set: (Int) -> Unit) {
     val current = GyroLock.sanitize(mode)
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_gyro_lock)) },
-        supportingContent = { Text(stringResource(R.string.vs_gyro_lock_sub)) },
+        supportingContent = { SettingText(stringResource(R.string.vs_gyro_lock_sub)) },
         trailingContent = {
             Box {
                 TextButton(onClick = { open = true }) { Text(labels[current]) }
@@ -1303,7 +1318,7 @@ private fun NetworkTypePicker(tech: Int, api: Int, cdma: Boolean, lteOnCdma: Boo
     var open by remember { mutableStateOf(false) }
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_network)) },
-        supportingContent = { Text(stringResource(R.string.vs_network_sub)) },
+        supportingContent = { SettingText(stringResource(R.string.vs_network_sub)) },
         trailingContent = {
             Box {
                 TextButton(onClick = { open = true }) { Text(NetworkType.label(NetworkType.sanitize(tech, api, cdma, lteOnCdma, modernHal))) }
@@ -1344,7 +1359,7 @@ private fun SocPicker(img: GuestImage, s: VmSettings, set: (VmSettings) -> Unit)
         .copy(id = SocProfiles.CUSTOM, label = "Custom")
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_soc)) },
-        supportingContent = { Text(stringResource(R.string.vs_soc_sub)) },
+        supportingContent = { SettingText(stringResource(R.string.vs_soc_sub)) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.fillMaxWidth(),
     )
@@ -1599,7 +1614,7 @@ private fun OtaSection(img: GuestImage, busy: Boolean, setBusy: (Boolean) -> Uni
     }
     ListItem(
         headlineContent = { Text(stringResource(R.string.vs_ota_install)) },
-        supportingContent = { Text(message ?: stringResource(R.string.vs_ota_sub)) },
+        supportingContent = { message?.let { Text(it) } ?: SettingText(stringResource(R.string.vs_ota_sub)) },
         trailingContent = {
             TextButton(enabled = !busy && !picking, onClick = { picking = true; pick.launch(arrayOf("*/*")) }) {
                 Text(stringResource(R.string.vs_ota_button))
