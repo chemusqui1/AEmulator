@@ -7,6 +7,17 @@ Replace `<tag>` below with the Plus release tag you want to build.
 
 ## Application APKs (uses checked-in engine prebuilts)
 
+**OneAEmu, from 2026-12-16:** the build needs JDK 21, Android SDK platform 37.1 and the
+checked-in Gradle 9.5.0 wrapper (AGP 9.3.2, Kotlin 2.4.10). The One UI libraries (SESL, see
+NOTICE.md) are published only on GitHub Packages, which asks for a GitHub token with the
+`read:packages` scope even for public packages. Give it to Gradle as `gpr.user` / `gpr.key` in
+`~/.gradle/gradle.properties`, or in the environment, for example with the GitHub CLI:
+
+```sh
+gh auth refresh -h github.com -s read:packages
+export GITHUB_ACTOR=<your GitHub user> GITHUB_TOKEN=$(gh auth token)
+```
+
 The release tag identifies the application source, Gradle configuration and
 bundled assets used for that release. This builds the app, **not every engine
 component from source**; see [the outstanding audit](license-audit.md).

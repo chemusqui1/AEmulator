@@ -9,6 +9,19 @@ OneAEmu was derived from AEmulator Plus `0.0.0.3.21`; modifications are dated fr
 carry a dated "Modified for OneAEmu" notice. Source code: <https://github.com/chemusqui1/AEmulator>.
 The AEmulator Plus notice below is kept unchanged.
 
+## 2026-12-16: One UI interface (SESL)
+
+The app's own screens (library, app settings, machine settings, ROM catalog) are built on
+Samsung One UI–style libraries by tribalfs, used unmodified as dependencies:
+[sesl-androidx](https://github.com/tribalfs/sesl-androidx) and
+[sesl-material-components-android](https://github.com/tribalfs/sesl-material-components-android)
+(Apache License 2.0, modified Android Jetpack / Material Components),
+[oneui-design](https://github.com/tribalfs/oneui-design) (MIT) and
+[OneUIProject icons](https://github.com/OneUIProject/oneui-icons) (MIT). Apache-2.0 and MIT are
+compatible with GPL-3.0. oneui-design's QR scanner dependencies (Google ML Kit, which is not
+free software, and CameraX) are excluded from the build and not shipped. "Samsung" and
+"One UI" are trademarks of Samsung Electronics; OneAEmu is not affiliated with Samsung.
+
 # AEmulator Plus modification notice
 
 **AEmulator Plus** is a modified fork of
