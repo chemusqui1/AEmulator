@@ -500,7 +500,7 @@ class RilStub(
             in HANGUPS -> { callGen.incrementAndGet(); call = null; callOutgoing = false; 0 to ByteArray(0) }
             RIL_REQUEST_LAST_CALL_FAIL_CAUSE -> 0 to ints(16)   // normal clearing
             RIL_REQUEST_GET_IMSI -> if (present) 0 to str(card.imsi) else E_GENERIC_FAILURE to ByteArray(0)
-            RIL_REQUEST_SIGNAL_STRENGTH -> 0 to (if (cdma) cdmaSignal() else signal(20, 99, -1, -1, -1, -1, -1, 99, -1, -1, -1, -1, -1))
+            RIL_REQUEST_SIGNAL_STRENGTH -> 0 to (if (cdma) cdmaSignal() else signal(20, 99, -1, -1, -1, -1, -1, 99, NA, NA, NA, NA, NA))
             // no SIM: the network still answers (emergency calls only), but there is no data registration
             RIL_REQUEST_VOICE_REGISTRATION_STATE -> 0 to (if (cdma) cdmaVoiceRegistration(up) else strs(if (up) "1" else "0", "0001", "00000001", voiceTech.toString()))
             RIL_REQUEST_DATA_REGISTRATION_STATE -> 0 to strs(if (up) "1" else "0", "0001", "00000001", networkType.toString(), "0", "1")
@@ -540,7 +540,7 @@ class RilStub(
         RIL_REQUEST_VOICE_REGISTRATION_STATE -> 0 to (if (cdma) cdmaVoiceRegistration(false) else strs("0", "0000", "00000000", "0"))
         RIL_REQUEST_DATA_REGISTRATION_STATE -> 0 to strs("0", "0000", "00000000", "0", "0", "0")
         RIL_REQUEST_OPERATOR -> 0 to nullStrs(3)
-        RIL_REQUEST_SIGNAL_STRENGTH -> 0 to signal(99, 99, -1, -1, -1, -1, -1, 99, -1, -1, -1, -1, -1)
+        RIL_REQUEST_SIGNAL_STRENGTH -> 0 to signal(99, 99, -1, -1, -1, -1, -1, 99, NA, NA, NA, NA, NA)
         RIL_REQUEST_DATA_CALL_LIST -> 0 to noDataCalls()
         else -> E_RADIO_NOT_AVAILABLE to ByteArray(0)
     }
@@ -586,8 +586,8 @@ class RilStub(
         val t = networkType
         val evdo = t == NetworkType.EVDO_0 || t == NetworkType.EVDO_A || t == NetworkType.EVDO_B || t == NetworkType.EHRPD || t == NetworkType.LTE
         val e = if (evdo) intArrayOf(85, 100, 6) else intArrayOf(-1, -1, -1)
-        return if (t == NetworkType.LTE) signal(99, -1, 85, 100, e[0], e[1], e[2], 20, 90, 10, 100, 10, -1)
-        else signal(99, -1, 85, 100, e[0], e[1], e[2], 99, -1, -1, -1, -1, -1)
+        return if (t == NetworkType.LTE) signal(99, -1, 85, 100, e[0], e[1], e[2], 20, 90, 10, 100, 10, NA)
+        else signal(99, -1, 85, 100, e[0], e[1], e[2], 99, NA, NA, NA, NA, NA)
     }
 
     private fun afterPower(o: OutputStream, args: ByteBuffer) {
@@ -724,6 +724,12 @@ class RilStub(
      * "SignalStrength: 13 20 99 ...", so the bars showed the field count and the LTE fields got the GSM ones.
      * Cupcake and Donut still parse it with responseInts, which does read a count.
      */
+    /**
+     * ril.h: an LTE RSRP / RSRQ / RSSNR / CQI or TD-SCDMA RSCP the modem does not report is INT_MAX, not -1. An RSSNR of -1 is
+     * a valid -0.1 dB, so SignalStrength.getLteLevel() made it "poor" (one bar), and Samsung's getLevel() takes the LTE level
+     * before the GSM one: the J1 showed one bar on a full-strength GSM signal.
+     */
+    private val NA = Int.MAX_VALUE
     private fun signal(vararg v: Int) = if (api <= 4) ints(*v) else v.fold(ByteArray(0)) { acc, x -> acc + le(x) }
     private fun strs(vararg v: String) = le(v.size) + v.fold(ByteArray(0)) { acc, x -> acc + str(x) }
 
