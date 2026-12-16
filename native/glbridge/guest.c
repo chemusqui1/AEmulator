@@ -77,11 +77,14 @@ struct gstate {
     unsigned host_array, host_elem; int host_elem_ok;
     struct hptr { int ok, size, type, norm, integer, stride; unsigned buf; const void *ptr; } hp[16];
     /* GL_TEXTURE_2D bound to each unit, and the textures that are an EGLImage of a window buffer (see tex_mirror) */
-    unsigned unit, tex2d[32];
-    struct { unsigned tex; void *img; } timg[16];
+    unsigned unit, tex2d[32], texext[32];
+    struct { unsigned tex; void *img; uint64_t sum; int armed; unsigned target; } timg[16];
     /* the draw framebuffer bound, and the texture each framebuffer has as its first colour attachment (see fbo_writeback) */
     unsigned fbo;
-    struct { unsigned fbo, tex; } fbtex[8];
+    struct { unsigned fbo, tex, rb; } fbtex[8];
+    /* the renderbuffer bound, and the renderbuffers whose storage is an EGLImage of a window buffer */
+    unsigned rbo;
+    struct { unsigned rb; void *img; } rbimg[8];
 };
 
 /* ---- the stream ---- */
@@ -320,39 +323,74 @@ static void k_glDeleteVertexArrays(GLsizei n, const GLuint *a) {
  * written: hwui drew all framework nine-patches and icons from an empty atlas. The pixels of such a write go into the buffer's
  * memory as well. */
 static void k_glActiveTexture(GLenum texture) { struct gstate *g = G(); if (texture >= 0x84C0 && texture < 0x84C0 + 32) g->unit = texture - 0x84C0; }
-static void k_glBindTexture(GLenum target, GLuint tex) { struct gstate *g = G(); if (target == 0x0DE1 && g->unit < 32) g->tex2d[g->unit] = tex; }
+static void timg_draw(struct gstate *g);
+static void k_glBindTexture(GLenum target, GLuint tex) {
+    struct gstate *g = G();
+    if (target == 0x0DE1 && g->unit < 32) g->tex2d[g->unit] = tex;
+    if (target == 0x8D65 /* EXTERNAL_OES */ && g->unit < 32) g->texext[g->unit] = tex;
+}
 static void timg_set(struct gstate *g, unsigned tex, void *img) {
     int spare = -1;
     for (int i = 0; tex && i < 16; i++) {
-        if (g->timg[i].tex == tex) { g->timg[i].img = img; if (!img) g->timg[i].tex = 0; return; }
+        if (g->timg[i].tex == tex) { g->timg[i].img = img; g->timg[i].sum = 0; g->timg[i].armed = 0; if (!img) g->timg[i].tex = 0; return; }
         if (!g->timg[i].tex && spare < 0) spare = i;
     }
-    if (img && spare >= 0) { g->timg[spare].tex = tex; g->timg[spare].img = img; }
+    if (img && spare >= 0) { g->timg[spare].tex = tex; g->timg[spare].img = img; g->timg[spare].sum = 0; g->timg[spare].armed = 0; }
 }
 static void k_glDeleteTextures(GLsizei n, const GLuint *t) {
     struct gstate *g = G();
     for (int i = 0; t && i < n; i++) {
         if (!t[i]) continue;
         timg_set(g, t[i], 0);
-        for (int u = 0; u < 32; u++) if (g->tex2d[u] == t[i]) g->tex2d[u] = 0;
+        for (int u = 0; u < 32; u++) { if (g->tex2d[u] == t[i]) g->tex2d[u] = 0; if (g->texext[u] == t[i]) g->texext[u] = 0; }
     }
 }
 /* Framebuffers whose colour is a texture of a buffer's image: what is drawn there is on the host only. SurfaceFlinger's screenshot
  * (recents thumbnails, 4.4 - 6.0: captureScreenImplLocked binds the dequeued buffer's image as a framebuffer, renders the layers
  * and waits on a sync) read a buffer nothing had written - every thumbnail black. fbo_writeback copies the pixels back. */
 static void k_glBindFramebuffer(GLenum target, GLuint fb) { if (target == 0x8D40 || target == 0x8CA9) G()->fbo = fb; }
+/* the bound framebuffer's colour attachment is now texture [tex] or renderbuffer [rb] (both 0: something else) */
+static void fb_attach(struct gstate *g, unsigned tex, unsigned rb) {
+    int spare = -1;
+    for (int i = 0; i < 8; i++) {
+        if (g->fbtex[i].fbo == g->fbo) { g->fbtex[i].tex = tex; g->fbtex[i].rb = rb; if (!tex && !rb) g->fbtex[i].fbo = 0; return; }
+        if (!g->fbtex[i].fbo && spare < 0) spare = i;
+    }
+    if (tex || rb) {
+        if (spare < 0) spare = (int)(g->fbo % 8);
+        g->fbtex[spare].fbo = g->fbo; g->fbtex[spare].tex = tex; g->fbtex[spare].rb = rb;
+    }
+}
 static void k_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint tex, GLint level) {
     struct gstate *g = G();
     (void)level;
     if ((target != 0x8D40 && target != 0x8CA9) || attachment != 0x8CE0 /* COLOR_ATTACHMENT0 */ || !g->fbo) return;
+    fb_attach(g, textarget == 0x0DE1 ? tex : 0, 0);
+}
+/* Samsung's imaging library (camera effects, 6.0) renders a photo into a renderbuffer whose storage is a window buffer's image
+ * and reads the buffer when the rendering is done: the same copy back as a texture's image (see fbo_writeback). */
+static void k_glBindRenderbuffer(GLenum target, GLuint rb) { if (target == 0x8D41 /* RENDERBUFFER */) G()->rbo = rb; }
+static void k_glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum rbtarget, GLuint rb) {
+    struct gstate *g = G();
+    (void)rbtarget;
+    if ((target != 0x8D40 && target != 0x8CA9) || attachment != 0x8CE0 || !g->fbo) return;
+    fb_attach(g, 0, rb);
+}
+static void rbimg_set(struct gstate *g, unsigned rb, void *img) {
     int spare = -1;
     for (int i = 0; i < 8; i++) {
-        if (g->fbtex[i].fbo == g->fbo) { g->fbtex[i].tex = textarget == 0x0DE1 ? tex : 0; if (!g->fbtex[i].tex) g->fbtex[i].fbo = 0; return; }
-        if (!g->fbtex[i].fbo && spare < 0) spare = i;
+        if (g->rbimg[i].rb == rb) { g->rbimg[i].img = img; if (!img) g->rbimg[i].rb = 0; return; }
+        if (!g->rbimg[i].rb && spare < 0) spare = i;
     }
-    if (textarget == 0x0DE1 && tex) {
-        if (spare < 0) spare = (int)(g->fbo % 8);
-        g->fbtex[spare].fbo = g->fbo; g->fbtex[spare].tex = tex;
+    if (img) { if (spare < 0) spare = (int)(rb % 8); g->rbimg[spare].rb = rb; g->rbimg[spare].img = img; }
+}
+static void k_glDeleteRenderbuffers(GLsizei n, const GLuint *r) {
+    struct gstate *g = G();
+    for (int i = 0; r && i < n; i++) {
+        if (!r[i]) continue;
+        rbimg_set(g, r[i], 0);
+        if (g->rbo == r[i]) g->rbo = 0;
+        for (int k = 0; k < 8; k++) if (g->fbtex[k].rb == r[i]) { g->fbtex[k].fbo = 0; g->fbtex[k].rb = 0; }
     }
 }
 static void k_glDeleteFramebuffers(GLsizei n, const GLuint *f) {
@@ -360,7 +398,7 @@ static void k_glDeleteFramebuffers(GLsizei n, const GLuint *f) {
     for (int i = 0; f && i < n; i++) {
         if (!f[i]) continue;
         if (g->fbo == f[i]) g->fbo = 0;
-        for (int k = 0; k < 8; k++) if (g->fbtex[k].fbo == f[i]) { g->fbtex[k].fbo = 0; g->fbtex[k].tex = 0; }
+        for (int k = 0; k < 8; k++) if (g->fbtex[k].fbo == f[i]) { g->fbtex[k].fbo = 0; g->fbtex[k].tex = 0; g->fbtex[k].rb = 0; }
     }
 }
 static void k_count(GLenum pname) {
@@ -558,12 +596,14 @@ static void e_draw(GLenum mode, GLint first, GLsizei count, GLenum type, const v
 }
 static void e_glDrawArrays(GLenum mode, GLint first, GLsizei count) {
     struct ts *T = TS();
+    timg_draw(G());
     arrays_sync();
     if (client_arrays(G())) { e_draw(mode, first, count, 0, 0, 0, 0); return; }
     begin(T, IDX_glDrawArrays, 12, 12); put32(T, mode); put32(T, (uint32_t)first); put32(T, (uint32_t)count);
 }
 static void e_glDrawArraysInstanced(GLenum mode, GLint first, GLsizei count, GLsizei n) {
     struct ts *T = TS();
+    timg_draw(G());
     arrays_sync();
     if (client_arrays(G())) { e_draw(mode, first, count, 0, 0, 1, n); return; }
     begin(T, IDX_glDrawArraysInstanced, 16, 16); put32(T, mode); put32(T, (uint32_t)first); put32(T, (uint32_t)count); put32(T, (uint32_t)n);
@@ -571,6 +611,7 @@ static void e_glDrawArraysInstanced(GLenum mode, GLint first, GLsizei count, GLs
 static void e_glDrawElements(GLenum mode, GLsizei count, GLenum type, const void *indices) {
     struct ts *T = TS();
     struct gstate *g = G();
+    timg_draw(g);
     if (client_arrays(g) || (!g->vao && !g->elem)) { e_draw(mode, 0, count, type, indices, 0, 0); return; }
     arrays_sync();
     begin(T, IDX_glDrawElements, 20, 20); put32(T, mode); put32(T, (uint32_t)count); put32(T, type); put64(T, (uint64_t)(uintptr_t)indices);
@@ -578,6 +619,7 @@ static void e_glDrawElements(GLenum mode, GLsizei count, GLenum type, const void
 static void e_glDrawElementsInstanced(GLenum mode, GLsizei count, GLenum type, const void *indices, GLsizei n) {
     struct ts *T = TS();
     struct gstate *g = G();
+    timg_draw(g);
     if (client_arrays(g) || (!g->vao && !g->elem)) { e_draw(mode, 0, count, type, indices, 1, n); return; }
     arrays_sync();
     begin(T, IDX_glDrawElementsInstanced, 24, 24);
@@ -2566,19 +2608,20 @@ static void fbo_writeback(void *only) {
     struct ts *T = t_ts;
     if (!T || !T->ctx || T->ctx->g1) return;
     struct gstate *g = &T->ctx->g;
-    unsigned tex = 0;
+    unsigned tex = 0, rb = 0;
     void *img = 0;
     struct ANativeWindowBuffer *b = 0;
     if (!g->fbo) return;
-    for (int i = 0; i < 8; i++) if (g->fbtex[i].fbo == g->fbo) { tex = g->fbtex[i].tex; break; }
+    for (int i = 0; i < 8; i++) if (g->fbtex[i].fbo == g->fbo) { tex = g->fbtex[i].tex; rb = g->fbtex[i].rb; break; }
     for (int i = 0; tex && i < 16; i++) if (g->timg[i].tex == tex) { img = g->timg[i].img; break; }
+    for (int i = 0; rb && i < 8; i++) if (g->rbimg[i].rb == rb) { img = g->rbimg[i].img; break; }
     if (!img || (only && img != only)) return;
     pthread_mutex_lock(&g_lock);
     for (int i = 0; i < 256; i++) if (g_img[i].img == img) { b = g_img[i].host ? 0 : g_img[i].buf; break; }
     pthread_mutex_unlock(&g_lock);
     if (!b || b->width <= 0 || b->height <= 0 || b->stride < b->width || (b->format != 1 && b->format != 2 && b->format != 5)) return;
     struct meta_note *note = buf_note(b);
-    if (note && note->magic == META_NOTE && note->id) return;       /* (the host keeps this buffer's pixels itself) */
+    if (!rb && note && note->magic == META_NOTE && note->id) return;       /* (the host keeps this buffer's pixels itself) */
     if (g->pack_buf || g->p_row || g->p_skip_rows || g->p_skip_pix) return;
     size_t w = (size_t)b->width, h = (size_t)b->height;
     uint8_t *px = malloc(w * h * 4);
@@ -2615,9 +2658,51 @@ static uint64_t image_sum(GLeglImageOES image, struct ANativeWindowBuffer **bo) 
     buf_unlock(b);
     return s;
 }
+/* A buffer of a gralloc that leaves no note is carried as a snapshot when its image is bound. Samsung's imaging library (camera
+ * effects, 6.0) binds the image first and writes the buffer's memory afterwards (the photo, converted to RGBA): the host drew an
+ * empty texture and every photo came out black. Such a texture (GL_TEXTURE_2D only: SurfaceFlinger's layers are external
+ * textures it binds afresh for every buffer) is looked at once more at the first draw that uses it, and sent again if its
+ * buffer's bytes changed. */
+static void timg_note_sum(struct gstate *g, GLenum target, unsigned tex, void *img) {
+    struct ANativeWindowBuffer *b = 0;
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < 256; i++) if (g_img[i].img == img) { b = g_img[i].host ? 0 : g_img[i].buf; break; }
+    pthread_mutex_unlock(&g_lock);
+    if (!b) return;
+    if (target != 0x0DE1 && (b->usage_deprecated & 0xF0) != 0x30) return;    /* (an external texture: of a buffer the CPU writes only) */
+    struct meta_note *note = buf_note(b);
+    if (note && note->magic == META_NOTE && note->id) return;      /* (the host follows this buffer's writes itself) */
+    uint64_t sum = image_sum(img, 0);
+    if (target != 0x0DE1) timg_set(g, tex, img);
+    for (int i = 0; i < 16; i++) if (g->timg[i].tex == tex && g->timg[i].img == img) { g->timg[i].sum = sum; g->timg[i].armed = sum != 0; g->timg[i].target = target; return; }
+}
+static void timg_draw(struct gstate *g) {
+    for (int i = 0; i < 16; i++) {
+        if (!g->timg[i].armed) continue;
+        unsigned u = 0, *bound = g->timg[i].target == 0x0DE1 ? g->tex2d : g->texext;
+        while (u < 32 && bound[u] != g->timg[i].tex) u++;
+        if (u == 32) continue;                       /* (not bound: the draw does not read it) */
+        g->timg[i].armed = 0;
+        void *img = g->timg[i].img;
+        uint64_t now = image_sum(img, 0);
+        if (!now || now == g->timg[i].sum) continue;
+        g->timg[i].sum = now;
+        struct ts *T = TS();
+        if (u != g->unit) { begin(T, IDX_glActiveTexture, 4, 4); put32(T, 0x84C0 + u); }
+        image_upload(g->timg[i].target, img);
+        if (u != g->unit) { begin(T, IDX_glActiveTexture, 4, 4); put32(T, 0x84C0 + g->unit); }
+        static int said;
+        if (said++ < 4) LOG("a texture's buffer was written after its image was bound: sent again");
+    }
+}
 static void e_glEGLImageTargetTexture2DOES(GLenum target, GLeglImageOES image) {
     image_upload(target, image);
-    if (target == 0x0DE1 && t_ts && t_ts->ctx && !t_ts->ctx->g1 && t_ts->ctx->g.unit < 32) timg_set(&t_ts->ctx->g, t_ts->ctx->g.tex2d[t_ts->ctx->g.unit], image);
+    if ((target == 0x0DE1 || target == 0x8D65) && t_ts && t_ts->ctx && !t_ts->ctx->g1 && t_ts->ctx->g.unit < 32) {
+        struct gstate *g = &t_ts->ctx->g;
+        unsigned tex = (target == 0x0DE1 ? g->tex2d : g->texext)[g->unit];
+        timg_set(g, tex, target == 0x0DE1 ? image : 0);     /* (an external one is kept only for the check below) */
+        timg_note_sum(g, target, tex, image);
+    }
     /* a GLES 1 context (SurfaceFlinger of 2.x - 4.1) keeps the image with the texture, see aemu_image_refresh */
     if (target == 0x0DE1 && t_ts && t_ts->ctx && t_ts->ctx->g1) {
         struct g1 *s = G1();
@@ -2630,6 +2715,19 @@ static void e_glEGLImageTargetTexture2DOES(GLenum target, GLeglImageOES image) {
             if (bb && bb->width > 0 && bb->height > 0) { r->w = bb->width; r->h = bb->height; r->defined = 1; }
         }
     }
+}
+/* A renderbuffer of a window buffer's size: drawn on the host, copied back into the buffer by fbo_writeback */
+static void e_glEGLImageTargetRenderbufferStorageOES(GLenum target, GLeglImageOES image) {
+    struct ANativeWindowBuffer *b = 0;
+    uint32_t host = 0;
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < 256; i++) if (g_img[i].img == image) { b = g_img[i].buf; host = g_img[i].host; break; }
+    pthread_mutex_unlock(&g_lock);
+    if (host || !b || b->width <= 0 || b->height <= 0 || !t_ts || !t_ts->ctx || t_ts->ctx->g1) { not_carried(); return; }
+    e_glRenderbufferStorage(target, 0x8058 /* RGBA8 */, b->width, b->height);
+    rbimg_set(&t_ts->ctx->g, t_ts->ctx->g.rbo, image);
+    static int said;
+    if (said++ < 4) LOG("a renderbuffer of a %dx%d buffer's image (format %d): drawn on the host, copied back when done", b->width, b->height, b->format);
 }
 static void aemu_image_refresh(void *image, uint64_t *sum) {
     struct ANativeWindowBuffer *b = 0;

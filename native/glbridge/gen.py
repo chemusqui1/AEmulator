@@ -148,7 +148,8 @@ glGetVertexAttribiv glGetVertexAttribIiv glGetVertexAttribIuiv
 glDeleteBuffers glDeleteVertexArrays glVertexAttribDivisor glGetBooleanv glGetFloatv glGetIntegerv glGetInteger64v
 glBufferData glBufferSubData glCopyBufferSubData glBindBufferBase glBindBufferRange glBeginTransformFeedback glDispatchCompute
 glDispatchComputeIndirect glMemoryBarrier glMemoryBarrierByRegion
-glActiveTexture glBindTexture glDeleteTextures glBindFramebuffer glFramebufferTexture2D glDeleteFramebuffers'''.split()
+glActiveTexture glBindTexture glDeleteTextures glBindFramebuffer glFramebufferTexture2D glDeleteFramebuffers
+glBindRenderbuffer glFramebufferRenderbuffer glDeleteRenderbuffers'''.split()
 # sent by a hand-written e_<name> of guest.c (state the guest keeps and sends only when it changed) through the
 # generated encoder, named e0_<name>
 LAZY = '''glBindBuffer glEnableVertexAttribArray glDisableVertexAttribArray'''.split()
@@ -169,7 +170,7 @@ ALIAS = {
     'glTexImage3DOES': 'glTexImage3D', 'glTexSubImage3DOES': 'glTexSubImage3D',
     'glGetProgramBinaryOES': 'glGetProgramBinary', 'glProgramBinaryOES': 'glProgramBinary',
 }
-HAND_EXT = ['glEGLImageTargetTexture2DOES', 'glMapBufferOES', 'glGetGraphicsResetStatusEXT', 'glGetGraphicsResetStatusKHR',
+HAND_EXT = ['glEGLImageTargetTexture2DOES', 'glEGLImageTargetRenderbufferStorageOES', 'glMapBufferOES', 'glGetGraphicsResetStatusEXT', 'glGetGraphicsResetStatusKHR',
             'glReadnPixelsEXT', 'glReadnPixelsKHR', 'glGetnUniformfvEXT', 'glGetnUniformivEXT', 'glGetnUniformfvKHR', 'glGetnUniformivKHR']
 
 

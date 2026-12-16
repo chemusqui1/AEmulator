@@ -417,6 +417,7 @@ class TreeFixer(
         yamahaCodecGuard()
         mediaserverCameraSize()
         samsungQueueBuffer()
+        samsungImaging()
         disableTegraRmInit()
         parkQcomServices()
         // 2026-11-21: also on every start, so a tree imported before these two existed is repaired without a re-import
@@ -977,6 +978,23 @@ class TreeFixer(
             log("libgui: Surface::queueBuffer no longer clears Exynos handle fields past the end of the engine's buffer handles (SurfaceFlinger heap corruption)")
         }
     }.onFailure { log("libgui: queueBuffer handle patch failed: ${it.message}") }
+
+    /**
+     * Added for OneAEmu, 2026-12-16. Samsung's 64-bit libsecimaging.so (Galaxy S6, TouchWiz 6.0.1): the front camera's beauty
+     * filter asks for an NV21 EglImage on a platform it does not know and hangs the camera app, then copies the NV21 photo
+     * unconverted into an RGBA buffer (black photos). See [SamsungImagingPatch]; the stock library is kept in system/.aemu-parked.
+     */
+    private fun samsungImaging() = runCatching {
+        val lib = File(root, "system/lib64/libsecimaging.so")
+        if (!lib.isFile || isLink(lib)) return@runCatching
+        val d = lib.readBytes()
+        if (SamsungImagingPatch.apply(d) == SamsungImagingPatch.PATCHED) {
+            backupOnce(lib, File(root, "system/.aemu-parked/system#lib64#libsecimaging.so"))
+            lib.setWritable(true, true)
+            lib.writeBytes(d)
+            log("libsecimaging: beauty filter takes RGBA pictures on an unknown platform and converts NV21 photos in software (camera hang, black front photos)")
+        }
+    }.onFailure { log("libsecimaging: imaging patch failed: ${it.message}") }
 
     /**
      * NVIDIA Tegra firmware (Google Jamboard, Shield, Nexus 9, ...): the vendor libjpeg depends on libnvtvmr.so, whose
