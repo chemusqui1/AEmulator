@@ -29,6 +29,7 @@ class DnsProxy(private val paths: VmPaths, private val api: Int, private val log
     @Volatile var debugger: app.aemu.netdebug.NetDebugger? = null
 
     private fun lookup(host: String): List<InetAddress> {
+        if (host.lowercase().trimEnd('.') in RETIRED) throw java.net.UnknownHostException(host)
         val d = debugger
         if (d == null || host.all { it.isDigit() || it == '.' || it == ':' }) return InetAddress.getAllByName(host).toList()
         return d.answer(host) ?: throw java.net.UnknownHostException(host)
@@ -180,11 +181,15 @@ class DnsProxy(private val paths: VmPaths, private val api: Int, private val log
         lenData(o, ByteArray(0))
     }
 
-    private companion object {
-        const val AF_INET = 2
-        const val AF_INET6 = 10
-        const val AI_PASSIVE = 1
-        const val AI_CANONNAME = 2
-        const val EAI_NODATA = 7
+    companion object {
+        private const val AF_INET = 2
+        private const val AF_INET6 = 10
+        private const val AI_PASSIVE = 1
+        private const val AI_CANONNAME = 2
+        private const val EAI_NODATA = 7
+        /** Servers that are gone but still answer, in a way the firmware cannot take. Samsung's DiagMon DM server now
+         *  answers every OMA-DM session with an empty 204, and DiagMonAgent (5.x/6.0, it calls only over Wi-Fi) indexes
+         *  the missing reply: "DiagMonService has stopped" after every boot. With no address it just gives up. */
+        val RETIRED = setOf("dm-diagmon.samsungdm.com", "api-diagmon.samsungdm.com")
     }
 }
