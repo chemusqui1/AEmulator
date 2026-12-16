@@ -1,82 +1,162 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" width="128" alt="AEmulator Plus logo"/>
+<img src="docs/assets/logo.png" width="128" alt="OneAEmu logo"/>
 
-# AEmulator Plus
+# OneAEmu
 
-**Emulate almost any Android firmware — HTC Sense, TouchWiz, MIUI, AOSP — on a modern phone.** A fork of [AEmulator](https://github.com/uxazu/AEmulator) with more features and fixes.
-
-**🇬🇧 English** · [🇷🇺 Русский](docs/i18n/README.ru.md) · [🇺🇦 Українська](docs/i18n/README.uk.md) · [🇩🇪 Deutsch](docs/i18n/README.de.md) · [🇫🇷 Français](docs/i18n/README.fr.md) · [🇪🇸 Español](docs/i18n/README.es.md) · [🇧🇷 Português](docs/i18n/README.pt-BR.md) · [🇮🇹 Italiano](docs/i18n/README.it.md) · [🇵🇱 Polski](docs/i18n/README.pl.md) · [🇹🇷 Türkçe](docs/i18n/README.tr.md) · [🇸🇦 العربية](docs/i18n/README.ar.md) · [🇮🇷 فارسی](docs/i18n/README.fa.md) · [🇮🇳 हिन्दी](docs/i18n/README.hi.md) · [🇮🇩 Indonesia](docs/i18n/README.id.md) · [🇻🇳 Tiếng Việt](docs/i18n/README.vi.md) · [🇨🇳 简体中文](docs/i18n/README.zh-CN.md) · [🇯🇵 日本語](docs/i18n/README.ja.md) · [🇰🇷 한국어](docs/i18n/README.ko.md)
+**Old Samsung firmware, booted for real on a Galaxy S25+.** A fork of
+[AEmulator Plus](https://github.com/somerandomusernam2/AEmulator-Plus) with a One UI interface,
+tuned for 64-bit-only phones.
 
 </div>
 
 ---
 
-AEmulator Plus boots a real Android 1.0–17 system image straight from a firmware file you already have. It translates the old ARM code with a patched QEMU, emulates the kernel’s binder, draws with your phone’s GPU and plays sound through Android’s audio stack — everything runs inside a normal app. This project was made almost entirely with Claude Sonnet 5.5 (and the original emulator with Opus 5.5), with some parts made using Gemini 3.6 Flash, Gemini 4 Hydrogen and Gemini 4 Neon.
+OneAEmu runs real Android system images (TouchWiz, AOSP and the other skins AEmulator Plus
+supports) inside an ordinary app. Like Plus, it translates the old ARM code with a patched QEMU,
+emulates the kernel's binder, draws with the phone's GPU and plays sound through Android's audio
+stack.
 
-## Features
+This fork exists for one phone: the **Samsung Galaxy S25+** (SM-S936B, Snapdragon 8 Elite for
+Galaxy, Adreno 830), whose CPU has **no AArch32 mode**, so every piece of 32-bit guest code must go
+through the translator. The fixes made for it are general, and should help other 64-bit-only
+phones too.
 
-- Import almost any firmware format: Android-x86 `.iso`, QEMU `.qcow2` disk images, CWM/TWRP ZIP, Samsung Odin `.tar.md5`, Google factory `.tgz`, `system.img`, OTA `system.new.dat.br`, Motorola `.sbf`, sparse images, EDL images, Spreadtrum `.pac`, HTC `.nbh`, HTC `RUU.exe`, and many other formats
-- Vendor skins work as shipped if compatible: HTC Sense, Samsung TouchWiz, MIUI, AOSP
-- Hardware graphics through the GL bridge, sound, touch and multitouch, network with a modern TLS proxy
-- **Emulated GPS**: the guest gets a real GPS receiver (a HAL its own location service loads: satellites, NMEA, no mock flag) that you control while it runs — type coordinates, paste a map link, pick a point on a built-in map (offline outlines, optional street tiles) or let the position walk, ride or drive along a heading. See [docs/emulated-gps.md](docs/emulated-gps.md).
-- Shared memory-card folder for APKs, music and photos
-- **VM screen themes and theme editor**: the navigation bar and the frame around the guest screen follow a theme — Original, Sunset, Gingerbread 2.x, Honeycomb 3.x, Holo 4.x or Lollipop 5.x — or your own, made in an editor with a live preview (key shapes and size, bar/key/pressed/frame colours, glow and halo, floating or flat bar, frame picture, rounded screen corners). Themes can be shared as `.aetheme` files. App settings › Appearance › VM screen theme.
-- **Simulate foldable screen posture**: fold and unfold VM displays across Unfolded (Flat), Half-opened (Flex), and Folded (Closed) postures with synchronized device skins and Android `device_state` posture updates
-- **Arrange your library**: press and hold a ROM and drag it up or down to reorder it (classic list and 0.0.0.3 grid), and group ROMs into named folders that open and close — drop a ROM on a folder, or use its ⋮ menu › Move to folder
-- Material 3 Expressive interface in 19 languages
-- Free and open source (GPL-3.0)
+The app's package is `app.aemu.one`, so it installs next to AEmulator Plus (`app.aemu.plus`) and
+the other forks without replacing them.
 
-## Quick start
+## What OneAEmu adds
 
-1. Download the APK from [Releases](https://github.com/somerandomusernam2/AEmulator-Plus/releases) and install it.
-2. Open AEmulator Plus → **Add firmware** and pick the file. Import takes a few minutes.
-3. Press **Start**. The first boot is slower: the system optimises its apps.
-4. Use the ⋮ menu for volume, power button and logs; the ⚙️ button opens app settings and language.
+**One UI interface.** The library, app settings, machine settings, ROM catalog, About page and the
+app's dialogs are built on tribalfs' One UI libraries (SESL), so the app looks and behaves like a
+Samsung app. Light and dark mode follow the app setting. The VM window itself keeps the Plus
+design on purpose.
 
-## Requirements
+**Fixes for the S25+ and Samsung firmware**, among them:
 
-- Android 8.0+ on a 64-bit ARM phone (arm64-v8a)
-- About 1–3 GB of free space per firmware
-- A Snapdragon SoC is recommended, due to several issues with Mali GPUs
+- An **open-source binder daemon** for the 32-bit (KK) engine
+  ([native/binderd_kk](native/binderd_kk)), rewritten to replace the closed prebuilt one, with
+  node reference counting that follows the kernel driver.
+- **Zero-copy graphics on the 32-bit engine**: app frames stay on the phone's GPU through a
+  gralloc wrapper, and SurfaceFlinger's frame is shown straight from the host.
+- **Recents thumbnails** that are no longer black (framebuffers drawn into an image are copied
+  back), and a recents key mapped the way each firmware's key layout expects.
+- **Wi-Fi, signal bars and SIM** that Samsung firmware understands: bar counts packed the way
+  Samsung's modem reports them, the SIM card type Samsung's `rild` publishes, and the emulated
+  Wi-Fi state kept over the framework's own on 4.x.
+- **Galaxy S6 camera**: lens switching no longer ends the stream, and the front camera's beauty
+  filter takes real photos.
+- Fixes for crashes in Samsung's libgui (buffer handles), Knox, Smart Manager, System UI, and
+  `/proc` files the translator now answers, plus a Snapdragon 8 Elite for Galaxy (SM8750) chip
+  preset.
+
+The full list, with the reasoning behind each change, is in the Git history; [NOTICE.md](NOTICE.md)
+records the dated modifications.
+
+## Firmware tested on the S25+
+
+| Device | Android | Result |
+| --- | --- | --- |
+| Galaxy S6 (SM-G920F) | 6.0.1 | Boots and works, camera included |
+| Galaxy A5 (2015) | 5.1.1 | Boots and works, with sound and internet |
+| Galaxy S III Neo (GT-I9300I) | 4.4.4 | Boots and works, with sound and dual SIM |
+| Galaxy J1 (SM-J100H) | 4.4.4 | Boots and works, with sound |
+| Galaxy S III (GT-I9300) | 4.3 | Boots and works |
+| Galaxy Trend (GT-S7560) | 4.0.4 | Boots to the TouchWiz home screen |
+
+Other firmware that works in AEmulator Plus should still work, but these are the ones checked on
+this phone.
+
+## Features inherited from AEmulator Plus
+
+Everything AEmulator Plus does is still here, including:
+
+- Import of almost any firmware format: Samsung Odin `.tar.md5`, CWM/TWRP ZIP, `system.img`,
+  OTA `system.new.dat.br`, sparse and EDL images, Google factory `.tgz`, Android-x86 `.iso`,
+  QEMU `.qcow2`, Motorola `.sbf`, Spreadtrum `.pac`, HTC `.nbh` and `RUU.exe`, and more
+- Hardware graphics through the GL bridge, sound, touch and multitouch, network with a modern
+  TLS proxy
+- Emulated GPS ([docs/emulated-gps.md](docs/emulated-gps.md)), camera, Bluetooth, NFC and VPN
+  (see [docs](docs))
+- A shared memory-card folder for APKs, music and photos
+- VM screen themes with a theme editor, simulated foldable postures, and a library you can
+  reorder and group into folders
+- Translations into many languages
+
+## Install
+
+1. Download `OneAEmu-app.aemu.one.apk` from
+   [Releases](https://github.com/chemusqui1/AEmulator/releases), or from the latest
+   [Actions run](https://github.com/chemusqui1/AEmulator/actions) until a release is out.
+2. Open OneAEmu, tap **+** and add a firmware file. The import takes a few minutes.
+3. Start the machine. The first boot is slower while the system optimises its apps.
+
+The About page checks the same Releases page for updates.
+
+**Requirements:** a 64-bit ARM phone (arm64-v8a) on Android 8.0 or newer, and 1–3 GB of free
+space per firmware. OneAEmu is developed and tested on the Galaxy S25+ only.
 
 ## Build from source
 
-The tested app release build uses JDK 21 and Android SDK 36. See [build/source instructions](docs/build-source.md), including native toolchain details and signing. 
+You need JDK 21 (Gradle fails with newer JDKs here), the Android SDK with platform 37.1, and
+the checked-in Gradle 9.5.0 wrapper. The One UI libraries come from GitHub Packages, which asks
+for a GitHub token with the `read:packages` scope even for public packages:
 
 ```bash
-git clone https://github.com/somerandomusernam2/AEmulator-Plus.git
-cd AEmulator-Plus
-./gradlew copyReleaseApks
+gh auth refresh -h github.com -s read:packages
+export GITHUB_ACTOR=<your GitHub user> GITHUB_TOKEN=$(gh auth token)
+export JAVA_HOME=/path/to/jdk-21 ANDROID_HOME=/path/to/Android/Sdk
+./gradlew testDebugUnitTest assembleDebug
 ```
+
+The APK build uses the engine binaries checked into the repository. To rebuild the ARM
+translator (QEMU 8.2.4 plus this repository's patches), run
+[native/qemu_kk_new_aemuplus/build.sh](native/qemu_kk_new_aemuplus/build.sh); it needs zig,
+ninja and the NDK, as its header explains. More detail on the toolchain, signing and native
+components is in [docs/build-source.md](docs/build-source.md).
+
+**CI:** GitHub Actions ([.github/workflows/android.yml](.github/workflows/android.yml)) runs the
+unit tests and builds the debug and release APKs on every push to `main` and every pull request.
+Pushing a `v*` tag also publishes a GitHub Release with the APKs and their SHA-256 sums.
 
 ## Credits
 
-AEmulator Plus grew out of the HTC Desire HD and HTC One M7 emulators by [the original author](https://t.me/istratiit_ech) — their engine made this project possible.
+OneAEmu is maintained by [chemusqui1](https://github.com/chemusqui1), with changes made with
+Claude Code. It stands on the work of many others:
 
-This is a modified fork of [uxazu/AEmulator](https://github.com/uxazu/AEmulator), which additionally uses many features from [drel4/AEmulator-Sunset](https://github.com/drel4/AEmulator-Sunset).
-### Contributors 
-#### Significant contributors - co-developers - huge thanks!
-- @random-coder-26
-- @opuadm
-#### Other contributors 
-- @RYuhMine - ZTE MMI images support, Wear SDK build fixes, ro.hardware value changer
-- @afonsocarolas - configurable emulated SIM cards, Wi-Fi, Portuguese (Portugal) translation, .sin and .ftf files importer, camera improvements, 3D UI and device skins
-- @felipevidal640-hue - Microphone support
-- @power690 - host battery reporter improvements, host resolution setting fix, boot card never minimizing on native engine fix
-- @TwrpGuy - massive help with maintaining the ROM catalog and uploads to it
-- RVM on Telegram - improvements to Mali GPU support, fixes for Samsung Behold II
+- **The original author** ([t.me/istratiit_ech](https://t.me/istratiit_ech)), whose HTC Desire HD
+  and HTC One M7 emulators are the engine this whole family of projects grew from.
+- **[uxazu/AEmulator](https://github.com/uxazu/AEmulator)**, the original AEmulator.
+- **[drel4/AEmulator-Sunset](https://github.com/drel4/AEmulator-Sunset)**, the fork AEmulator Plus
+  is based on, and the source of many of its features.
+- **[somerandomusernam2/AEmulator-Plus](https://github.com/somerandomusernam2/AEmulator-Plus)**
+  by somerandomusername2, the direct base of OneAEmu (derived from Plus `0.0.0.3.21`). In the
+  words of its README, Plus was made almost entirely with Claude Sonnet 5.5, the original emulator
+  with Opus 5.5, and some parts with Gemini 3.6 Flash, Gemini 4 Hydrogen and Gemini 4 Neon.
+- **AEmulator Plus contributors**: co-developers @random-coder-26 and @opuadm; @RYuhMine (ZTE MMI
+  images, Wear SDK build fixes, ro.hardware changer); @afonsocarolas (configurable SIM cards,
+  Wi-Fi, Portuguese (Portugal) translation, `.sin`/`.ftf` importer, camera improvements, 3D UI and
+  device skins); @felipevidal640-hue (microphone); @power690 (battery reporter, host resolution
+  and boot card fixes); @TwrpGuy (ROM catalog); RVM on Telegram (Mali GPU support, Samsung
+  Behold II fixes).
+- **[dhava-gautama](https://github.com/dhava-gautama/AEmulator-Plus)** (Dhava), whose GitHub
+  Actions workflow and test fixes were brought over with their authorship kept.
+- **[tribalfs](https://github.com/tribalfs)** for the One UI libraries
+  [sesl-androidx](https://github.com/tribalfs/sesl-androidx),
+  [sesl-material-components-android](https://github.com/tribalfs/sesl-material-components-android)
+  and [oneui-design](https://github.com/tribalfs/oneui-design), and the
+  [OneUIProject icons](https://github.com/OneUIProject/oneui-icons).
 
-## Links
-
-- My fork: [somerandomusernam2/AEmulator-Plus](https://github.com/somerandomusernam2/AEmulator-Plus)
-- Upstream: [uxazu/AEmulator](https://github.com/uxazu/AEmulator)
-- AEmulator-Sunset (huge credits for many features): [drel4/AEmulator-Sunset](https://github.com/drel4/AEmulator-Sunset)
-- Author: [somerandomusername2](https://github.com/somerandomusernam2)
-- Original author: [t.me/istratiit_ech](https://t.me/istratiit_ech)
+The app's About › Credits page links to the same projects. Translations of the AEmulator Plus
+README are kept in [docs/i18n](docs/i18n).
 
 ## License
 
-GPL-3.0. Android, trademarks and firmware belong to their owners.
+GPL-3.0; see [LICENSE](LICENSE). The SESL libraries are Apache-2.0 and oneui-design and the
+OneUIProject icons are MIT, both compatible with GPL-3.0. Android, trademarks and firmware belong
+to their owners. "Samsung", "Galaxy" and "One UI" are trademarks of Samsung Electronics; OneAEmu
+is not affiliated with Samsung.
 
-See [dated modification notices](NOTICE.md) and the [outstanding source/licensing audit](docs/license-audit.md). The GPL label is not a certification that every bundled prebuilt has complete matching source.
+See the [dated modification notices](NOTICE.md) (OneAEmu's and AEmulator Plus's) and the
+[outstanding source/licensing audit](docs/license-audit.md). The GPL label is not a
+certification that every bundled prebuilt has complete matching source.

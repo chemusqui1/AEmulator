@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Собирает README.md (английский) и docs/i18n/README.<код>.md из data.py + texts.py.
+"""Modified for OneAEmu on 2026-12-17: no longer writes README.md (see main()).
+Собирает README.md (английский) и docs/i18n/README.<код>.md из data.py + texts.py.
 Запуск из корня репозитория: python docs/readme/gen.py"""
 import os, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,6 +82,10 @@ def render(code):
 def main():
     for code, _, _ in LANGS:
         assert code in T, code
+        if code == "en":
+            # OneAEmu, 2026-12-17: the English README.md now describes OneAEmu and is written by hand;
+            # this script only regenerates the translated AEmulator Plus READMEs in docs/i18n.
+            continue
         out = os.path.join(ROOT, "README.md") if code == "en" else os.path.join(ROOT, "docs", "i18n", f"README.{code}.md")
         os.makedirs(os.path.dirname(out), exist_ok=True)
         with open(out, "w", encoding="utf-8", newline="\n") as f:
