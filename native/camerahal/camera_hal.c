@@ -321,8 +321,10 @@ static void *preview_thread(void *arg) {
         if (!r && (cam_le32(header + 4) != bytes || cam_le32(header + 8) != pw || cam_le32(header + 12) != ph)) r = -EPROTO;
         if (!r) r = cam_io(s->fd, frame, bytes, 0, 2000);
         if (r || !running(s)) break;
-        r = render(s, frame, pw, ph);
-        if (r) break;
+        /* A window that refuses a buffer only loses this frame. Switching lenses, Samsung's camera releases its
+         * SurfaceTexture before it stops the preview ("BufferQueue has been abandoned"): ending the stream there
+         * sent CAMERA_ERROR_UNKNOWN, an "Unknown error" dialog and a closed camera instead of the other lens. */
+        render(s, frame, pw, ph);
         deliver(s, MSG_PREVIEW, frame, bytes);
         deliver_video(s, frame, pw, ph);
         pthread_mutex_lock(&s->mutex); int capture = s->capture; pthread_mutex_unlock(&s->mutex);

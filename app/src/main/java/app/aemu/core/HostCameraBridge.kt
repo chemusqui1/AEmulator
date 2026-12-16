@@ -341,6 +341,11 @@ class HostCameraBridge(private val ctx: Context, paths: VmPaths, private val ena
         fun currentControls() = controls
         private val thread = HandlerThread("host-camera").apply { start() }
         private val handler = Handler(thread.looper)
+        /** Stills arrive on their own thread: a repeating-request change (the guest sends its controls as it shoots) can hold
+         *  [handler] for seconds while the camera service finishes the capture in flight, and the JPEG then waited behind it
+         *  (or past the 10 s limit: the guest got the preview frame instead of the photo, after a frozen preview). */
+        private val stillThread = HandlerThread("host-camera-still").apply { start() }
+        private val stillHandler = Handler(stillThread.looper)
         @Volatile private var reader: ImageReader? = null
         @Volatile private var jpegReader: ImageReader? = null
         @Volatile private var jpegSize: CamSize? = null
@@ -424,7 +429,7 @@ class HostCameraBridge(private val ctx: Context, paths: VmPaths, private val ena
                             val b = image.planes[0].buffer; val bytes = ByteArray(b.remaining()); b.get(bytes)
                             stills.clear(); stills.offer(StillResult(bytes, size.w, size.h, image.timestamp))
                         } finally { image.close() }
-                    }, handler)
+                    }, stillHandler)
                     jpegReader = jr; jpegSize = size; jpegMaxRes = picture.maxRes; targets += jr.surface
                 }.onFailure { log("camera: no still stream: ${it.message}") }
             }
@@ -579,7 +584,9 @@ class HostCameraBridge(private val ctx: Context, paths: VmPaths, private val ena
                         CameraProtocolV2.FLASH_TORCH -> b.set(CaptureRequest.FLASH_MODE, CaptureRequest.FLASH_MODE_TORCH)
                     }
                     stills.clear()
-                    capture.capture(b.build(), null, handler)
+                    capture.capture(b.build(), object : CameraCaptureSession.CaptureCallback() {
+                        override fun onCaptureFailed(s: CameraCaptureSession, r: CaptureRequest, f: android.hardware.camera2.CaptureFailure) { log("camera: still capture failed (reason ${f.reason})") }
+                    }, stillHandler)
                     stills.poll(10, TimeUnit.SECONDS)
                 }.onFailure { log("camera: still failed: ${it.message}") }.getOrNull()
                 if (shot != null && shot.bytes.size in 1..CameraProtocolV2.MAX_JPEG_BYTES) return shot
@@ -598,6 +605,7 @@ class HostCameraBridge(private val ctx: Context, paths: VmPaths, private val ena
             staticFeed?.close()
             synchronized(signal) { signal.notifyAll() }
             runCatching { session?.close() }; runCatching { device?.close() }; runCatching { reader?.close() }; runCatching { jpegReader?.close() }
+            stillThread.quitSafely()
             // An in-flight open must deliver onOpened so its CameraDevice can be closed.
             if (device == null && !opening) thread.quitSafely()
         }
