@@ -984,6 +984,14 @@ class VoldStub(
             // made Samsung's DirEncryptService (moveDumpstates, run on BOOT_COMPLETED) throw NumberFormatException
             // ("Invalid int: \"0 0\"") in system_server, which killed zygote ~25 s after boot. Only getfield keeps two fields.
             head == "cryptfs" -> { log("vold: cryptfs ${args.drop(1).joinToString(" ")}"); if (sub == "getfield") listOf("200 0 0") else listOf("200 0") }
+            // Samsung Knox EnterprisePartitionManager (socket "epm") reads numbers back: calculate_pkg_dir parses one long
+            // per directory of its '|' list (Smart Manager > Storage measures every package that way), get_file_info one
+            // int. "200 ok" there was a NumberFormatException in system_server's PackageManager thread: zygote went with it.
+            head == "handle_enc_pkg" && args.getOrElse(2) { "" } == "calculate_pkg_dir" -> {
+                val dirs = (args.drop(3).firstOrNull { '|' in it } ?: "").split('|').count { it.isNotEmpty() }.coerceAtLeast(1)
+                listOf("200 " + List(dirs) { "0" }.joinToString(" "))
+            }
+            head == "get_file_info" -> listOf("200 0")
             else -> listOf("200 ok")
         }
         send(out, reply.map { withSeq(it, seq) })
