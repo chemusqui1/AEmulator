@@ -175,7 +175,7 @@ dependencies {
     implementation("org.anarres.lzo:lzo-commons:1.0.6")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
-    testImplementation(kotlin("test"))
+    testImplementation(kotlin("test-junit")) // AGP's built-in Kotlin does not pick the JUnit variant of kotlin("test") by itself
     testImplementation("org.json:json:20240303")   // the emulated Bluetooth store tests read and write JSON on the JVM
 }
 

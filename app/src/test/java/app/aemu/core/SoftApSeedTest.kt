@@ -8,7 +8,7 @@ import kotlin.test.assertTrue
 
 class SoftApSeedTest {
     private fun root(tct: Boolean): File {
-        val r = createTempDir("softap")
+        val r = kotlin.io.path.createTempDirectory("softap").toFile()
         File(r, "system/framework").mkdirs()
         if (tct) File(r, "system/framework/tct-framework.jar").writeText("x")
         return r
