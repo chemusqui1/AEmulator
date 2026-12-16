@@ -79,6 +79,9 @@ struct gstate {
     /* GL_TEXTURE_2D bound to each unit, and the textures that are an EGLImage of a window buffer (see tex_mirror) */
     unsigned unit, tex2d[32];
     struct { unsigned tex; void *img; } timg[16];
+    /* the draw framebuffer bound, and the texture each framebuffer has as its first colour attachment (see fbo_writeback) */
+    unsigned fbo;
+    struct { unsigned fbo, tex; } fbtex[8];
 };
 
 /* ---- the stream ---- */
@@ -334,6 +337,32 @@ static void k_glDeleteTextures(GLsizei n, const GLuint *t) {
         for (int u = 0; u < 32; u++) if (g->tex2d[u] == t[i]) g->tex2d[u] = 0;
     }
 }
+/* Framebuffers whose colour is a texture of a buffer's image: what is drawn there is on the host only. SurfaceFlinger's screenshot
+ * (recents thumbnails, 4.4 - 6.0: captureScreenImplLocked binds the dequeued buffer's image as a framebuffer, renders the layers
+ * and waits on a sync) read a buffer nothing had written - every thumbnail black. fbo_writeback copies the pixels back. */
+static void k_glBindFramebuffer(GLenum target, GLuint fb) { if (target == 0x8D40 || target == 0x8CA9) G()->fbo = fb; }
+static void k_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint tex, GLint level) {
+    struct gstate *g = G();
+    (void)level;
+    if ((target != 0x8D40 && target != 0x8CA9) || attachment != 0x8CE0 /* COLOR_ATTACHMENT0 */ || !g->fbo) return;
+    int spare = -1;
+    for (int i = 0; i < 8; i++) {
+        if (g->fbtex[i].fbo == g->fbo) { g->fbtex[i].tex = textarget == 0x0DE1 ? tex : 0; if (!g->fbtex[i].tex) g->fbtex[i].fbo = 0; return; }
+        if (!g->fbtex[i].fbo && spare < 0) spare = i;
+    }
+    if (textarget == 0x0DE1 && tex) {
+        if (spare < 0) spare = (int)(g->fbo % 8);
+        g->fbtex[spare].fbo = g->fbo; g->fbtex[spare].tex = tex;
+    }
+}
+static void k_glDeleteFramebuffers(GLsizei n, const GLuint *f) {
+    struct gstate *g = G();
+    for (int i = 0; f && i < n; i++) {
+        if (!f[i]) continue;
+        if (g->fbo == f[i]) g->fbo = 0;
+        for (int k = 0; k < 8; k++) if (g->fbtex[k].fbo == f[i]) { g->fbtex[k].fbo = 0; g->fbtex[k].tex = 0; }
+    }
+}
 static void k_count(GLenum pname) {
     uint32_t name = 0, c = aemu_get_count0(pname, &name);
     if (!c) { GLint v = 0; e_glGetIntegerv(name, &v); c = v > 0 ? (uint32_t)v : 0; }
@@ -375,7 +404,8 @@ static void k_glGetVertexAttribIuiv(GLuint i, GLenum n, GLuint *v) { (void)i; (v
 
 /* ---- calls encoded by hand ---- */
 static void e_glFlush(void) { struct ts *T = TS(); begin(T, IDX_glFlush, 0, 0); flush(T); }
-static void e_glFinish(void) { struct ts *T = TS(); begin(T, IDX_glFinish, 0, 0); rsync(T); get32v(T); }
+static void fbo_writeback(void *only);
+static void e_glFinish(void) { struct ts *T = TS(); begin(T, IDX_glFinish, 0, 0); rsync(T); get32v(T); fbo_writeback(0); }
 
 static void e_glVertexAttribPointer(GLuint index, GLint size, GLenum type, GLboolean norm, GLsizei stride, const void *ptr) {
     struct ts *T = TS();
@@ -2391,6 +2421,7 @@ EXPORT EGLImageKHR eglCreateImageKHR(EGLDisplay d, EGLContext context, EGLenum t
 }
 EXPORT EGLBoolean eglDestroyImageKHR(EGLDisplay d, EGLImageKHR img) {
     struct ANativeWindowBuffer *b = 0;
+    fbo_writeback(img);
     pthread_mutex_lock(&g_lock);
     uint32_t host = 0;
     int own = 0;
@@ -2529,6 +2560,45 @@ static void tex_mirror(GLint x, GLint y, GLsizei w, GLsizei h, GLenum format, GL
     buf_unlock(b);
 }
 
+/* The pixels of the bound framebuffer go into the buffer its colour texture is an image of (see k_glBindFramebuffer). Called
+ * where a program waits for what it drew (glFinish, a sync) and before such an image is destroyed; [only]: just for that image. */
+static void fbo_writeback(void *only) {
+    struct ts *T = t_ts;
+    if (!T || !T->ctx || T->ctx->g1) return;
+    struct gstate *g = &T->ctx->g;
+    unsigned tex = 0;
+    void *img = 0;
+    struct ANativeWindowBuffer *b = 0;
+    if (!g->fbo) return;
+    for (int i = 0; i < 8; i++) if (g->fbtex[i].fbo == g->fbo) { tex = g->fbtex[i].tex; break; }
+    for (int i = 0; tex && i < 16; i++) if (g->timg[i].tex == tex) { img = g->timg[i].img; break; }
+    if (!img || (only && img != only)) return;
+    pthread_mutex_lock(&g_lock);
+    for (int i = 0; i < 256; i++) if (g_img[i].img == img) { b = g_img[i].host ? 0 : g_img[i].buf; break; }
+    pthread_mutex_unlock(&g_lock);
+    if (!b || b->width <= 0 || b->height <= 0 || b->stride < b->width || (b->format != 1 && b->format != 2 && b->format != 5)) return;
+    struct meta_note *note = buf_note(b);
+    if (note && note->magic == META_NOTE && note->id) return;       /* (the host keeps this buffer's pixels itself) */
+    if (g->pack_buf || g->p_row || g->p_skip_rows || g->p_skip_pix) return;
+    size_t w = (size_t)b->width, h = (size_t)b->height;
+    uint8_t *px = malloc(w * h * 4);
+    if (!px) return;
+    e_glReadPixels(0, 0, (GLsizei)w, (GLsizei)h, 0x1908 /* RGBA */, 0x1401 /* UNSIGNED_BYTE */, px);
+    uint8_t *va = buf_lock(b, 1);
+    if (va) {
+        for (size_t r = 0; r < h; r++) {
+            const uint8_t *s = px + r * w * 4;
+            uint8_t *d = va + r * (size_t)b->stride * 4;
+            if (b->format == 5) for (size_t k = 0; k < w; k++) { d[k * 4] = s[k * 4 + 2]; d[k * 4 + 1] = s[k * 4 + 1]; d[k * 4 + 2] = s[k * 4]; d[k * 4 + 3] = s[k * 4 + 3]; }
+            else memcpy(d, s, w * 4);
+        }
+        buf_unlock(b);
+        static int said;
+        if (said++ < 4) LOG("a %zux%zu framebuffer drawn into a buffer's image: its pixels copied back into the buffer", w, h);
+    }
+    free(px);
+}
+
 /* The bytes of a window buffer's pixels as a texture reads them (0: not a buffer this driver carries) */
 static uint64_t image_sum(GLeglImageOES image, struct ANativeWindowBuffer **bo) {
     struct ANativeWindowBuffer *b = 0;
@@ -2575,6 +2645,7 @@ EXPORT EGLSyncKHR eglCreateSyncKHR(EGLDisplay d, EGLenum type, const EGLint *att
     if (t_ts && t_ts->ctx) {        /* (what was drawn is finished when this returns) */
         struct ts *T = t_ts;
         begin(T, OP_PING, 0, 0); rsync(T); get32v(T);
+        fbo_writeback(0);
         return BRIDGE_SYNC;
     }
     if (solo()) return BRIDGE_SYNC;     /* (nothing of ours is drawn anywhere else) */

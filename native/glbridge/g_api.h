@@ -3036,6 +3036,9 @@ static void k_glMemoryBarrierByRegion(GLbitfield barriers);
 static void k_glActiveTexture(GLenum texture);
 static void k_glBindTexture(GLenum target, GLuint texture);
 static void k_glDeleteTextures(GLsizei n, const GLuint * textures);
+static void k_glBindFramebuffer(GLenum target, GLuint framebuffer);
+static void k_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level);
+static void k_glDeleteFramebuffers(GLsizei n, const GLuint * framebuffers);
 
 static void *const kStubs[N_FUNCS] = {
     (void *)glActiveTexture,
@@ -4026,7 +4029,7 @@ static void e_glAttachShader(GLuint program, GLuint shader) { struct ts *T = TS(
 static void e_glBindAttribLocation(GLuint program, GLuint index, const GLchar * name) { struct ts *T = TS(); uint32_t name_n = name ? (uint32_t)strlen(name) + 1 : NIL; begin(T, 2, 12, 12 + BLOB(name_n)); put32(T, (uint32_t)program); put32(T, (uint32_t)index); putblob(T, name, name_n); }
 static void e_glBindBuffer(GLenum target, GLuint buffer);
 static void e0_glBindBuffer(GLenum target, GLuint buffer) { struct ts *T = TS(); begin(T, 3, 8, 8); put32(T, (uint32_t)target); put32(T, (uint32_t)buffer); }
-static void e_glBindFramebuffer(GLenum target, GLuint framebuffer) { struct ts *T = TS(); begin(T, 4, 8, 8); put32(T, (uint32_t)target); put32(T, (uint32_t)framebuffer); }
+static void e_glBindFramebuffer(GLenum target, GLuint framebuffer) { struct ts *T = TS(); k_glBindFramebuffer(target, framebuffer); begin(T, 4, 8, 8); put32(T, (uint32_t)target); put32(T, (uint32_t)framebuffer); }
 static void e_glBindRenderbuffer(GLenum target, GLuint renderbuffer) { struct ts *T = TS(); begin(T, 5, 8, 8); put32(T, (uint32_t)target); put32(T, (uint32_t)renderbuffer); }
 static void e_glBindTexture(GLenum target, GLuint texture) { struct ts *T = TS(); k_glBindTexture(target, texture); begin(T, 6, 8, 8); put32(T, (uint32_t)target); put32(T, (uint32_t)texture); }
 static void e_glBlendColor(GLfloat red, GLfloat green, GLfloat blue, GLfloat alpha) { struct ts *T = TS(); begin(T, 7, 16, 16); putf(T, red); putf(T, green); putf(T, blue); putf(T, alpha); }
@@ -4051,7 +4054,7 @@ static GLuint e_glCreateProgram(void) { struct ts *T = TS(); begin(T, 25, 0, 0);
 static GLuint e_glCreateShader(GLenum type) { struct ts *T = TS(); begin(T, 26, 4, 4); put32(T, (uint32_t)type); rsync(T); return (GLuint)get32v(T); }
 static void e_glCullFace(GLenum mode) { struct ts *T = TS(); begin(T, 27, 4, 4); put32(T, (uint32_t)mode); }
 static void e_glDeleteBuffers(GLsizei n, const GLuint * buffers) { struct ts *T = TS(); k_glDeleteBuffers(n, buffers); uint32_t buffers_n = buffers ? (uint32_t)((n * 4) > 0 ? (n * 4) : 0) : NIL; begin(T, 28, 8, 8 + BLOB(buffers_n)); put32(T, (uint32_t)n); putblob(T, buffers, buffers_n); }
-static void e_glDeleteFramebuffers(GLsizei n, const GLuint * framebuffers) { struct ts *T = TS(); uint32_t framebuffers_n = framebuffers ? (uint32_t)((n * 4) > 0 ? (n * 4) : 0) : NIL; begin(T, 29, 8, 8 + BLOB(framebuffers_n)); put32(T, (uint32_t)n); putblob(T, framebuffers, framebuffers_n); }
+static void e_glDeleteFramebuffers(GLsizei n, const GLuint * framebuffers) { struct ts *T = TS(); k_glDeleteFramebuffers(n, framebuffers); uint32_t framebuffers_n = framebuffers ? (uint32_t)((n * 4) > 0 ? (n * 4) : 0) : NIL; begin(T, 29, 8, 8 + BLOB(framebuffers_n)); put32(T, (uint32_t)n); putblob(T, framebuffers, framebuffers_n); }
 static void e_glDeleteProgram(GLuint program) { struct ts *T = TS(); begin(T, 30, 4, 4); put32(T, (uint32_t)program); }
 static void e_glDeleteRenderbuffers(GLsizei n, const GLuint * renderbuffers) { struct ts *T = TS(); uint32_t renderbuffers_n = renderbuffers ? (uint32_t)((n * 4) > 0 ? (n * 4) : 0) : NIL; begin(T, 31, 8, 8 + BLOB(renderbuffers_n)); put32(T, (uint32_t)n); putblob(T, renderbuffers, renderbuffers_n); }
 static void e_glDeleteShader(GLuint shader) { struct ts *T = TS(); begin(T, 32, 4, 4); put32(T, (uint32_t)shader); }
@@ -4071,7 +4074,7 @@ static void e0_glEnableVertexAttribArray(GLuint index) { struct ts *T = TS(); be
 static void e_glFinish(void);
 static void e_glFlush(void);
 static void e_glFramebufferRenderbuffer(GLenum target, GLenum attachment, GLenum renderbuffertarget, GLuint renderbuffer) { struct ts *T = TS(); begin(T, 46, 16, 16); put32(T, (uint32_t)target); put32(T, (uint32_t)attachment); put32(T, (uint32_t)renderbuffertarget); put32(T, (uint32_t)renderbuffer); }
-static void e_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level) { struct ts *T = TS(); begin(T, 47, 20, 20); put32(T, (uint32_t)target); put32(T, (uint32_t)attachment); put32(T, (uint32_t)textarget); put32(T, (uint32_t)texture); put32(T, (uint32_t)level); }
+static void e_glFramebufferTexture2D(GLenum target, GLenum attachment, GLenum textarget, GLuint texture, GLint level) { struct ts *T = TS(); k_glFramebufferTexture2D(target, attachment, textarget, texture, level); begin(T, 47, 20, 20); put32(T, (uint32_t)target); put32(T, (uint32_t)attachment); put32(T, (uint32_t)textarget); put32(T, (uint32_t)texture); put32(T, (uint32_t)level); }
 static void e_glFrontFace(GLenum mode) { struct ts *T = TS(); begin(T, 48, 4, 4); put32(T, (uint32_t)mode); }
 static void e_glGenBuffers(GLsizei n, GLuint * buffers) { struct ts *T = TS(); begin(T, 49, 4, 4); put32(T, (uint32_t)n); rsync(T); get(T, buffers, (uint32_t)((n * 4) > 0 ? (n * 4) : 0)); }
 static void e_glGenerateMipmap(GLenum target) { struct ts *T = TS(); begin(T, 50, 4, 4); put32(T, (uint32_t)target); }

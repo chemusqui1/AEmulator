@@ -148,7 +148,7 @@ glGetVertexAttribiv glGetVertexAttribIiv glGetVertexAttribIuiv
 glDeleteBuffers glDeleteVertexArrays glVertexAttribDivisor glGetBooleanv glGetFloatv glGetIntegerv glGetInteger64v
 glBufferData glBufferSubData glCopyBufferSubData glBindBufferBase glBindBufferRange glBeginTransformFeedback glDispatchCompute
 glDispatchComputeIndirect glMemoryBarrier glMemoryBarrierByRegion
-glActiveTexture glBindTexture glDeleteTextures'''.split()
+glActiveTexture glBindTexture glDeleteTextures glBindFramebuffer glFramebufferTexture2D glDeleteFramebuffers'''.split()
 # sent by a hand-written e_<name> of guest.c (state the guest keeps and sends only when it changed) through the
 # generated encoder, named e0_<name>
 LAZY = '''glBindBuffer glEnableVertexAttribArray glDisableVertexAttribArray'''.split()
