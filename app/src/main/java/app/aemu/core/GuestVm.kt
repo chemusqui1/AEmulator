@@ -380,7 +380,11 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     val net = NetProxy(ctx, paths, ::log)
     /** the HTTP debugger of this VM (see app.aemu.netdebug); only started when the setting is on */
     val netDebug = app.aemu.netdebug.NetDebugger(File(paths.dir, "netdebug"), File(ctx.filesDir, "netdebug-ca"), ::log)
-    private val dns = DnsProxy(paths, img.api, ::log, img.engine == Engine.N64 && Kernel64.forApi(img.api).dnsLayoutProbe)
+    // Modified for OneAEmu (2026-12-16): the probe also runs for 5.x on the 32-bit engine. The Galaxy A5 (SM-A500F 5.1.1)
+    // kept the 4.4 block layout in its 32-bit libc too, read our field-by-field replies as a bad block length and failed
+    // every lookup ("DNS error" in the browser while the Wi-Fi showed connected).
+    private val dns = DnsProxy(paths, img.api, ::log,
+        if (img.engine == Engine.N64) Kernel64.forApi(img.api).dnsLayoutProbe else img.api in 21..22)
     /** Cupcake/Donut (API <= 4) have no multitouch: their EventHub only accepts ABS_X/ABS_Y/ABS_PRESSURE + BTN_TOUCH. */
     private fun singleTouchWanted(s: VmSettings) = s.mtMode == 4 || img.api <= 4
     private fun effectiveMtMode(s: VmSettings) = if (singleTouchWanted(s)) 4 else s.mtMode

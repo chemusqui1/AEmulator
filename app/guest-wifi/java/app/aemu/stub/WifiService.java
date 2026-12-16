@@ -654,6 +654,11 @@ final class WifiService extends Binder {
             try {
                 boolean en, con;
                 synchronized (WifiService.this) { en = enabled; con = connected; }
+                // Modified for OneAEmu (2026-12-16): nothing is sent while the current sticky state already says the same.
+                // Samsung 5.x/6.0 System UI shows a "Connected to <SSID>" toast for every connected STATE_CHANGE, so the
+                // periodic refresh kept popping it up (Galaxy A5 5.1.1, Galaxy S6 6.0.1). They still go out at once when the
+                // framework's own Wi-Fi overwrites them.
+                if (sameAsSticky(en, con)) return;
                 Intent ws = new Intent("android.net.wifi.WIFI_STATE_CHANGED");
                 ws.addFlags(0x10000000);
                 ws.putExtra("wifi_state", en ? 3 : 1);
@@ -696,6 +701,18 @@ final class WifiService extends Binder {
             }
         }
     };
+
+    private boolean sameAsSticky(boolean en, boolean con) {
+        Intent ws = Bcast.sticky("android.net.wifi.WIFI_STATE_CHANGED");
+        if (ws == null || ws.getIntExtra("wifi_state", -1) != (en ? 3 : 1)) return false;
+        Intent ns = Bcast.sticky("android.net.wifi.STATE_CHANGE");
+        if (ns == null) return false;
+        Object ni = ns.getParcelableExtra("networkInfo");
+        if (ni == null) return false;
+        Object c = Refl.call(ni, "isConnected");
+        if (!(c instanceof Boolean) || ((Boolean) c).booleanValue() != con) return false;
+        return !con || bssid().equals(ns.getStringExtra("bssid"));
+    }
 
     /** How often the state is published again on its own (21+), so a guest that refreshes its picture periodically never sees the link drift to "disconnected". */
     private static final long REFRESH_MS = 10000;

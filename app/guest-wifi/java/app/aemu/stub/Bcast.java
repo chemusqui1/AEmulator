@@ -34,6 +34,34 @@ final class Bcast {
         return true;
     }
 
+    /**
+     * Added for OneAEmu (2026-12-16): the sticky broadcast [action] as receivers that register now get it, or null when it
+     * cannot be read. registerReceiver with no receiver only returns the current sticky intent.
+     */
+    static Intent sticky(String action) {
+        try {
+            Object am = Refl.callStatic(Refl.cls("android.app.ActivityManager"), "getService");
+            if (am == null) am = Refl.callStatic(Refl.cls("android.app.ActivityManagerNative"), "getDefault");
+            if (am == null) return null;
+            Method m = null;
+            for (Method c : am.getClass().getMethods()) if (c.getName().equals("registerReceiver")) { m = c; break; }
+            if (m == null) for (Method c : am.getClass().getMethods()) if (c.getName().equals("registerReceiverWithFeature")) { m = c; break; }
+            if (m == null) return null;
+            Class<?>[] p = m.getParameterTypes();
+            Object[] a = new Object[p.length];
+            for (int i = 0; i < p.length; i++) {
+                if (p[i] == android.content.IntentFilter.class) a[i] = new android.content.IntentFilter(action);
+                else if (p[i] == int.class) a[i] = Integer.valueOf(0);
+                else if (p[i] == boolean.class) a[i] = Boolean.FALSE;
+                else a[i] = null;
+            }
+            Object r = m.invoke(am, a);
+            return r instanceof Intent ? (Intent) r : null;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     private static boolean send0(Intent intent, boolean sticky) {
         try {
             Object am = Refl.callStatic(Refl.cls("android.app.ActivityManager"), "getService");
