@@ -42,6 +42,8 @@ class RilStub(
     val lteOnCdma: Boolean = false,
     val modernHal: Boolean = false,
     private val slot: Int = 0,
+    /** Samsung firmware: the bar count travels in the bit error rate field (see [gsmSignal]) */
+    private val samsungBars: Boolean = false,
 ) {
     /** a card is in the slot (VM settings) */
     val simPresent: Boolean get() = sim.present
@@ -500,7 +502,7 @@ class RilStub(
             in HANGUPS -> { callGen.incrementAndGet(); call = null; callOutgoing = false; 0 to ByteArray(0) }
             RIL_REQUEST_LAST_CALL_FAIL_CAUSE -> 0 to ints(16)   // normal clearing
             RIL_REQUEST_GET_IMSI -> if (present) 0 to str(card.imsi) else E_GENERIC_FAILURE to ByteArray(0)
-            RIL_REQUEST_SIGNAL_STRENGTH -> 0 to (if (cdma) cdmaSignal() else signal(20, 99, -1, -1, -1, -1, -1, 99, NA, NA, NA, NA, NA))
+            RIL_REQUEST_SIGNAL_STRENGTH -> 0 to (if (cdma) cdmaSignal() else gsmSignal())
             // no SIM: the network still answers (emergency calls only), but there is no data registration
             RIL_REQUEST_VOICE_REGISTRATION_STATE -> 0 to (if (cdma) cdmaVoiceRegistration(up) else strs(if (up) "1" else "0", "0001", "00000001", voiceTech.toString()))
             RIL_REQUEST_DATA_REGISTRATION_STATE -> 0 to strs(if (up) "1" else "0", "0001", "00000001", networkType.toString(), "0", "1")
@@ -579,6 +581,22 @@ class RilStub(
     private fun cdmaSubscription(): ByteArray {
         val min = card.imsi.filter(Char::isDigit).takeLast(10).takeIf { it.length == 10 && !it.startsWith("000000") && it != "1111110111" } ?: "5555550100"
         return strs(card.number.filter(Char::isDigit), CDMA_SID, CDMA_NID, min, "1")
+    }
+
+    /**
+     * Modified for OneAEmu, 2026-12-16: on an LTE network the LTE fields carry the strength too. SignalStrength.getLevel()
+     * takes the LTE level first, and Samsung's 6.0 System UI shows the LTE bars on an LTE network: with the LTE fields unknown
+     * the Galaxy S6 (G920F) showed level 0 on a full GSM signal. RSRP -80 dBm, RSRQ -8 dB, RSSNR 15 dB: full bars everywhere.
+     */
+    private fun gsmSignal(): ByteArray {
+        val t = networkType
+        val lte = t == NetworkType.LTE || t == NetworkType.LTE_CA || t == NetworkType.NR_NSA
+        // Samsung's secril packs the bars the modem shows into the bit error rate: (bars << 8) | ber, one nibble per
+        // technology (GSM/WCDMA bits 0-3, CDMA 4-7, EV-DO 8-11, LTE 12-15). SignalStrength.validateInput() unpacks it and the
+        // 6.0 getGsmLevel()/getLteLevel() return those nibbles, not a level from the measurements: with a plain 99 the S6 had 0 bars.
+        val ber = if (samsungBars) ((if (lte) 0x4004 else 0x0004) shl 8) or 99 else 99
+        return if (lte) signal(20, ber, -1, -1, -1, -1, -1, 20, 80, 8, 150, 15, NA)
+        else signal(20, ber, -1, -1, -1, -1, -1, 99, NA, NA, NA, NA, NA)
     }
 
     /** gsm, ber, CDMA dBm and Ec/Io, EV-DO dBm, Ec/Io and SNR, LTE signal, RSRP, RSRQ, RSSNR, CQI, TD-SCDMA; the technologies the modem is not on stay unknown */

@@ -313,7 +313,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         img.settings.networkType, sim, cdmaPlan.cdma, cdmaPlan.lteOnCdma,
         // the HIDL radio HAL's second instance (API 26+) speaks the same version as the first: both phones talk to one HAL generation
         modernHal = (slot == 0 || img.api >= 26) && NetworkType.modernHalAvailable(ctx, img) && !isPure32Tree(paths.root),
-        slot = slot
+        slot = slot,
+        samsungBars = img.brand.equals("samsung", ignoreCase = true) || img.skin.contains("touchwiz", ignoreCase = true),
     )
     val ril = newRil(img.settings.sim, 0)
     // Modified for AEmulator Plus (2026-12-07): the second slot used to exist on Android 4.4-7.1 only (a second RIL socket), so on
