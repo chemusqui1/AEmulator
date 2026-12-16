@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">خط‌مشی SELinux خود میان‌افزار بارگذاری و بررسی می‌شود، اما هیچ‌گاه چیزی رد نمی‌شود؛ تخلف‌ها فقط ثبت می‌شوند. پس از راه‌اندازی مجدد کامل ماشین مجازی اعمال می‌شود.</string>
     <string name="storage_ignore_title">مطمئنید می‌خواهید نادیده بگیرید؟</string>
     <string name="storage_ignore_text">این کار ممکن است مشکلات غیرمنتظره‌ای ایجاد کند</string>
+    <string name="vs_fb_copy">کپی صفحه از طریق فریم‌بافر</string>
+    <string name="vs_fb_copy_sub">روش قدیمی‌تر نمایش صفحه: هر فریمی که سیستم روی GPU می‌سازد در فریم‌بافر مهمان کپی و از آنجا نمایش داده می‌شود. کندتر است؛ فقط وقتی روشن کنید که یک ROM صفحه سیاه، یخ‌زده یا نادرست نشان می‌دهد. در راه‌اندازی بعدی اعمال می‌شود.</string>
+    <string name="about_title">درباره OneAEmu</string>
+    <string name="about_by">از %1$s</string>
+    <string name="about_credits">قدردانی</string>
+    <string name="about_credits_text">OneAEmu بر پایه کار دیگران ساخته شده است:</string>
+    <string name="vs_wifi_networks">شبکه‌های Wi-Fi</string>
+    <string name="vs_sim_details">اپراتور و شماره</string>
 </resources>

@@ -1053,4 +1053,12 @@
     <string name="vs_selinux_permissive_sub">Politika SELinux e vetë firmware-it ngarkohet dhe konsultohet, por asgjë nuk refuzohet kurrë; shkeljet vetëm regjistrohen. Hyn në fuqi pas një rinisjeje të plotë të VM.</string>
     <string name="storage_ignore_title">Jeni i sigurt që doni ta shpërfillni?</string>
     <string name="storage_ignore_text">Kjo mund të shkaktojë probleme të papritura</string>
+    <string name="vs_fb_copy">Kopjo ekranin përmes framebuffer-it</string>
+    <string name="vs_fb_copy_sub">Mënyrë më e vjetër e shfaqjes së ekranit: çdo kuadër që sistemi kompozon në GPU kopjohet në framebuffer-in e mysafirit dhe shfaqet që andej. Më e ngadaltë; aktivizoje vetëm nëse një ROM shfaq ekran të zi, të ngrirë ose të gabuar. Zbatohet në nisjen e radhës.</string>
+    <string name="about_title">Rreth OneAEmu</string>
+    <string name="about_by">Nga %1$s</string>
+    <string name="about_credits">Falënderime</string>
+    <string name="about_credits_text">OneAEmu mbështetet në punën e të tjerëve:</string>
+    <string name="vs_wifi_networks">Rrjetet Wi-Fi</string>
+    <string name="vs_sim_details">Operatori dhe numri</string>
 </resources>

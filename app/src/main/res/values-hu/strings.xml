@@ -1054,4 +1054,12 @@
     <string name="vs_selinux_permissive_sub">A firmware saját SELinux-házirendje betöltődik és ellenőrzésre kerül, de soha semmi nincs megtagadva; a sértéseket csak naplózza. A VM teljes újraindítása után lép érvénybe.</string>
     <string name="storage_ignore_title">Biztosan mellőzni szeretné?</string>
     <string name="storage_ignore_text">Ez váratlan problémákat okozhat</string>
+    <string name="vs_fb_copy">Képernyő másolása a framebufferen keresztül</string>
+    <string name="vs_fb_copy_sub">A képernyő megjelenítésének régebbi módja: minden képkocka, amelyet a rendszer a GPU-n állít össze, a vendég framebufferébe másolódik, és onnan jelenik meg. Lassabb; csak akkor kapcsold be, ha egy ROM fekete, lefagyott vagy hibás képernyőt mutat. A következő indításkor lép életbe.</string>
+    <string name="about_title">A OneAEmu névjegye</string>
+    <string name="about_by">Készítette: %1$s</string>
+    <string name="about_credits">Köszönetnyilvánítás</string>
+    <string name="about_credits_text">A OneAEmu mások munkájára épül:</string>
+    <string name="vs_wifi_networks">Wi-Fi-hálózatok</string>
+    <string name="vs_sim_details">Szolgáltató és telefonszám</string>
 </resources>

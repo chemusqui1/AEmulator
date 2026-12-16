@@ -1056,4 +1056,12 @@
     <string name="vs_selinux_permissive_sub">Proshivkaning oʻz SELinux siyosati yuklanadi va tekshiriladi, lekin hech narsa taqiqlanmaydi; buzilishlar faqat jurnalga yoziladi. VM toʻliq qayta ishga tushirilgandan keyin kuchga kiradi.</string>
     <string name="storage_ignore_title">Eʼtiborsiz qoldirishga ishonchingiz komilmi?</string>
     <string name="storage_ignore_text">Bu kutilmagan muammolarga olib kelishi mumkin</string>
+    <string name="vs_fb_copy">Ekranni framebuffer orqali nusxalash</string>
+    <string name="vs_fb_copy_sub">Ekranni ko‘rsatishning eski usuli: tizim GPU’da yig‘adigan har bir kadr mehmonning framebuffer’iga nusxalanadi va o‘sha yerdan ko‘rsatiladi. Sekinroq; faqat ROM qora, qotib qolgan yoki noto‘g‘ri ekran ko‘rsatsa yoqing. Keyingi ishga tushirishda qo‘llaniladi.</string>
+    <string name="about_title">OneAEmu haqida</string>
+    <string name="about_by">Muallif: %1$s</string>
+    <string name="about_credits">Minnatdorchilik</string>
+    <string name="about_credits_text">OneAEmu boshqalarning mehnatiga tayanadi:</string>
+    <string name="vs_wifi_networks">Wi-Fi tarmoqlari</string>
+    <string name="vs_sim_details">Operator va raqam</string>
 </resources>

@@ -1053,4 +1053,12 @@
     <string name="vs_selinux_permissive_sub">ফার্মওয়্যারের নিজস্ব SELinux নীতি লোড ও যাচাই করা হয়, কিন্তু কিছুই কখনো প্রত্যাখ্যান করা হয় না; লঙ্ঘন শুধু লগ হয়। VM সম্পূর্ণ রিস্টার্টের পর কার্যকর হয়।</string>
     <string name="storage_ignore_title">আপনি কি নিশ্চিত যে উপেক্ষা করতে চান?</string>
     <string name="storage_ignore_text">এর ফলে অপ্রত্যাশিত সমস্যা হতে পারে</string>
+    <string name="vs_fb_copy">ফ্রেমবাফারের মাধ্যমে স্ক্রিন কপি করুন</string>
+    <string name="vs_fb_copy_sub">স্ক্রিন দেখানোর পুরনো পদ্ধতি: সিস্টেম GPU-তে যে প্রতিটি ফ্রেম তৈরি করে তা অতিথির ফ্রেমবাফারে কপি হয় এবং সেখান থেকে দেখানো হয়। ধীর; কোনো ROM কালো, আটকে থাকা বা ভুল স্ক্রিন দেখালে তবেই চালু করুন। পরের চালুতে কার্যকর হবে।</string>
+    <string name="about_title">OneAEmu সম্পর্কে</string>
+    <string name="about_by">%1$s দ্বারা</string>
+    <string name="about_credits">কৃতজ্ঞতা</string>
+    <string name="about_credits_text">OneAEmu অন্যদের কাজের উপর ভিত্তি করে তৈরি:</string>
+    <string name="vs_wifi_networks">Wi-Fi নেটওয়ার্ক</string>
+    <string name="vs_sim_details">অপারেটর ও নম্বর</string>
 </resources>

@@ -958,4 +958,12 @@
     <string name="vs_selinux_permissive_sub">載入並查詢韌體本身的 SELinux 政策，但從不拒絕任何操作，只記錄違規行為。完整重新啟動虛擬機器後生效。</string>
     <string name="storage_ignore_title">確定要略過嗎？</string>
     <string name="storage_ignore_text">這可能會導致非預期的問題</string>
+    <string name="vs_fb_copy">透過影格緩衝區複製螢幕</string>
+    <string name="vs_fb_copy_sub">舊的螢幕顯示方式：系統在 GPU 上合成的每一個影格都會複製到客體的影格緩衝區並從那裡顯示。速度較慢；僅在 ROM 顯示黑畫面、卡住或顯示錯誤時才開啟。下次啟動時生效。</string>
+    <string name="about_title">關於 OneAEmu</string>
+    <string name="about_by">作者：%1$s</string>
+    <string name="about_credits">致謝</string>
+    <string name="about_credits_text">OneAEmu 建立在他人的成果之上：</string>
+    <string name="vs_wifi_networks">Wi-Fi 網路</string>
+    <string name="vs_sim_details">電信業者與號碼</string>
 </resources>

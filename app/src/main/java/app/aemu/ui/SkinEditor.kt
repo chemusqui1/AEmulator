@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -563,10 +564,22 @@ private fun StyleSheet(t: VmTheme, initial: VmTheme, onChange: (VmTheme) -> Unit
             onChange(t.copy(skinOverlay = VmThemes.importImage(ctx, bytes)))
         }.onFailure { toast(ctx, ctx.getString(R.string.th_failed, it.userMessage(ctx))) }
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text(stringResource(R.string.sk_style), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
+    // One UI: a full page with its big title and the settings on a rounded card; elsewhere the bottom sheet
+    val sesl = LocalSeslHost.current
+    val page: @Composable (@Composable ColumnScope.() -> Unit) -> Unit = { body ->
+        if (sesl) SeslFullScreen(stringResource(R.string.sk_style), onDismiss) {
+            androidx.compose.runtime.CompositionLocalProvider(LocalInSeslGroup provides true) {
+                SeslGroup(null) { Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) { body() } }
+            }
+        } else ModalBottomSheet(onDismissRequest = onDismiss) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
+                Text(stringResource(R.string.sk_style), style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(8.dp))
+                body()
+            }
+        }
+    }
+    page {
             OutlinedTextField(value = t.name, onValueChange = { onChange(t.copy(name = it.take(VmTheme.NAME_MAX))) },
                 label = { Text(stringResource(R.string.name)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             MiniBar(t, Modifier.fillMaxWidth().padding(top = 12.dp), pressedKey = NavButton.HOME)
@@ -626,7 +639,6 @@ private fun StyleSheet(t: VmTheme, initial: VmTheme, onChange: (VmTheme) -> Unit
             }
             Text(stringResource(R.string.th_corner_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 24.dp))
-        }
     }
     picking?.let { which ->
         val current = when (which) { "bar" -> t.barColor; "icons" -> t.iconColor; "pressed" -> t.pressColor; else -> t.frameColor }
@@ -654,7 +666,7 @@ private fun ResolutionDialog(width: Int, height: Int, density: Int, name: String
     // 0 = automatic: the real device of this name, else an estimate from the size (VmThemes.guestDensity)
     val dpiValue = dpi.toIntOrNull()?.takeIf { it in 80..1000 } ?: 0
     val custom = w.toIntOrNull()?.takeIf { it in 120..8192 }?.let { cw -> h.toIntOrNull()?.takeIf { it in 120..8192 }?.let { cw to it } }
-    AlertDialog(
+    app.aemu.ui.sesl.AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.sk_pick_resolution)) },
         text = {

@@ -1054,4 +1054,12 @@
     <string name="vs_selinux_permissive_sub">Η πολιτική SELinux του ίδιου του υλικολογισμικού φορτώνεται και ελέγχεται, αλλά τίποτα δεν απορρίπτεται ποτέ· οι παραβιάσεις μόνο καταγράφονται. Ισχύει μετά από πλήρη επανεκκίνηση της VM.</string>
     <string name="storage_ignore_title">Θέλετε σίγουρα να γίνει παράβλεψη;</string>
     <string name="storage_ignore_text">Αυτό μπορεί να προκαλέσει απρόσμενα προβλήματα</string>
+    <string name="vs_fb_copy">Αντιγραφή οθόνης μέσω του framebuffer</string>
+    <string name="vs_fb_copy_sub">Παλαιότερος τρόπος εμφάνισης της οθόνης: κάθε καρέ που συνθέτει το σύστημα στη GPU αντιγράφεται στο framebuffer του επισκέπτη και εμφανίζεται από εκεί. Πιο αργό· ενεργοποιήστε το μόνο αν ένα ROM δείχνει μαύρη, παγωμένη ή λάθος οθόνη. Ισχύει από την επόμενη εκκίνηση.</string>
+    <string name="about_title">Σχετικά με το OneAEmu</string>
+    <string name="about_by">Από %1$s</string>
+    <string name="about_credits">Ευχαριστίες</string>
+    <string name="about_credits_text">Το OneAEmu βασίζεται στη δουλειά άλλων:</string>
+    <string name="vs_wifi_networks">Δίκτυα Wi-Fi</string>
+    <string name="vs_sim_details">Πάροχος και αριθμός</string>
 </resources>

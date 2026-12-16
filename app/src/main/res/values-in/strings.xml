@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">Kebijakan SELinux bawaan firmware dimuat dan diperiksa, tetapi tidak pernah ada yang ditolak; pelanggaran hanya dicatat. Berlaku setelah VM dimulai ulang sepenuhnya.</string>
     <string name="storage_ignore_title">Yakin ingin mengabaikan?</string>
     <string name="storage_ignore_text">Ini dapat menyebabkan masalah yang tidak terduga</string>
+    <string name="vs_fb_copy">Salin layar melalui framebuffer</string>
+    <string name="vs_fb_copy_sub">Cara lama menampilkan layar: setiap frame yang disusun sistem di GPU disalin ke framebuffer tamu dan ditampilkan dari sana. Lebih lambat; aktifkan hanya jika ROM menampilkan layar hitam, membeku, atau salah. Berlaku pada mulai berikutnya.</string>
+    <string name="about_title">Tentang OneAEmu</string>
+    <string name="about_by">Oleh %1$s</string>
+    <string name="about_credits">Kredit</string>
+    <string name="about_credits_text">OneAEmu dibangun di atas karya orang lain:</string>
+    <string name="vs_wifi_networks">Jaringan Wi-Fi</string>
+    <string name="vs_sim_details">Operator dan nomor</string>
 </resources>

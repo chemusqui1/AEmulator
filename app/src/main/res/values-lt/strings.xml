@@ -1057,4 +1057,12 @@
     <string name="vs_selinux_permissive_sub">Pačios programinės aparatinės įrangos SELinux strategija įkeliama ir tikrinama, bet niekas niekada neuždraudžiama; pažeidimai tik registruojami. Įsigalioja visiškai paleidus VM iš naujo.</string>
     <string name="storage_ignore_title">Ar tikrai norite ignoruoti?</string>
     <string name="storage_ignore_text">Dėl to gali kilti netikėtų problemų</string>
+    <string name="vs_fb_copy">Kopijuoti ekraną per kadrų buferį</string>
+    <string name="vs_fb_copy_sub">Senesnis ekrano rodymo būdas: kiekvienas kadras, kurį sistema sudaro GPU, nukopijuojamas į svečio kadrų buferį ir rodomas iš ten. Lėčiau; įjunkite tik jei ROM rodo juodą, užstrigusį ar netinkamą ekraną. Įsigalioja kitą kartą paleidus.</string>
+    <string name="about_title">Apie OneAEmu</string>
+    <string name="about_by">Autorius: %1$s</string>
+    <string name="about_credits">Padėkos</string>
+    <string name="about_credits_text">OneAEmu remiasi kitų darbu:</string>
+    <string name="vs_wifi_networks">Wi-Fi tinklai</string>
+    <string name="vs_sim_details">Operatorius ir numeris</string>
 </resources>

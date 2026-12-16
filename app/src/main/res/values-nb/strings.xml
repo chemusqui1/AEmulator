@@ -957,4 +957,12 @@
     <string name="vs_selinux_permissive_sub">Fastvarens egen SELinux-policy lastes og konsulteres, men ingenting nektes noen gang; brudd blir bare logget. Trer i kraft etter full omstart av VM-en.</string>
     <string name="storage_ignore_title">Er du sikker på at du vil ignorere?</string>
     <string name="storage_ignore_text">Dette kan føre til uventede problemer</string>
+    <string name="vs_fb_copy">Kopier skjermen via rammebufferen</string>
+    <string name="vs_fb_copy_sub">Eldre måte å vise skjermen på: hver ramme systemet setter sammen på GPU-en kopieres til gjestens rammebuffer og vises derfra. Tregere; slå det bare på hvis en ROM viser en svart, frossen eller feil skjerm. Trer i kraft ved neste oppstart.</string>
+    <string name="about_title">Om OneAEmu</string>
+    <string name="about_by">Av %1$s</string>
+    <string name="about_credits">Takk til</string>
+    <string name="about_credits_text">OneAEmu bygger på andres arbeid:</string>
+    <string name="vs_wifi_networks">Wi-Fi-nettverk</string>
+    <string name="vs_sim_details">Operatør og nummer</string>
 </resources>

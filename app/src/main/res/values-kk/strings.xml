@@ -1054,4 +1054,12 @@
     <string name="vs_selinux_permissive_sub">Микробағдарламаның өз SELinux саясаты жүктеліп, тексеріледі, бірақ ештеңеге тыйым салынбайды; бұзушылықтар тек журналға жазылады. ВМ толық қайта іске қосылғаннан кейін күшіне енеді.</string>
     <string name="storage_ignore_title">Елемеуге сенімдісіз бе?</string>
     <string name="storage_ignore_text">Бұл күтпеген мәселелерге әкелуі мүмкін</string>
+    <string name="vs_fb_copy">Экранды фреймбуфер арқылы көшіру</string>
+    <string name="vs_fb_copy_sub">Экранды көрсетудің ескі тәсілі: жүйе GPU-да құрастыратын әр кадр қонақтың фреймбуферіне көшіріліп, сол жерден көрсетіледі. Баяуырақ; ROM қара, қатып қалған немесе қате экран көрсетсе ғана қосыңыз. Келесі іске қосқанда қолданылады.</string>
+    <string name="about_title">OneAEmu туралы</string>
+    <string name="about_by">Авторы: %1$s</string>
+    <string name="about_credits">Алғыс</string>
+    <string name="about_credits_text">OneAEmu басқалардың еңбегіне сүйенеді:</string>
+    <string name="vs_wifi_networks">Wi-Fi желілері</string>
+    <string name="vs_sim_details">Оператор және нөмір</string>
 </resources>

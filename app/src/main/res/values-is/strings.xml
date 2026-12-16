@@ -1052,4 +1052,12 @@
     <string name="vs_selinux_permissive_sub">SELinux-stefna fastbúnaðarins er hlaðin og skoðuð, en engu er nokkurn tíma hafnað; brot eru aðeins skráð. Tekur gildi eftir fulla endurræsingu sýndarvélarinnar.</string>
     <string name="storage_ignore_title">Ertu viss um að þú viljir hunsa?</string>
     <string name="storage_ignore_text">Þetta gæti valdið óvæntum vandamálum</string>
+    <string name="vs_fb_copy">Afrita skjáinn í gegnum rammabiðminni</string>
+    <string name="vs_fb_copy_sub">Eldri leið til að sýna skjáinn: hver rammi sem kerfið setur saman á GPU er afritaður í rammabiðminni gestsins og sýndur þaðan. Hægara; kveiktu aðeins á þessu ef ROM sýnir svartan, frosinn eða rangan skjá. Tekur gildi við næstu ræsingu.</string>
+    <string name="about_title">Um OneAEmu</string>
+    <string name="about_by">Eftir %1$s</string>
+    <string name="about_credits">Þakkir</string>
+    <string name="about_credits_text">OneAEmu byggir á verkum annarra:</string>
+    <string name="vs_wifi_networks">Wi-Fi net</string>
+    <string name="vs_sim_details">Símafyrirtæki og númer</string>
 </resources>

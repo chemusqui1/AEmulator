@@ -1058,4 +1058,12 @@
     <string name="vs_selinux_permissive_sub">Lódáiltear polasaí SELinux na ndochtearraí féin agus téitear i gcomhairle leis, ach ní dhiúltaítear rud ar bith riamh; ní dhéantar ach sáruithe a logáil. Téann sé i bhfeidhm tar éis atosú iomlán an VM.</string>
     <string name="storage_ignore_title">An bhfuil tú cinnte gur mian leat neamhaird a dhéanamh?</string>
     <string name="storage_ignore_text">D’fhéadfadh fadhbanna gan choinne a bheith mar thoradh air seo</string>
+    <string name="vs_fb_copy">Cóipeáil an scáileán tríd an maolán fráma</string>
+    <string name="vs_fb_copy_sub">Seanbhealach chun an scáileán a thaispeáint: cóipeáiltear gach fráma a chumann an córas ar an GPU isteach i maolán fráma an aoi agus taispeántar as sin é. Níos moille; cas air é ach amháin má thaispeánann ROM scáileán dubh, reoite nó mícheart. Beidh éifeacht leis ag an gcéad tosú eile.</string>
+    <string name="about_title">Maidir le OneAEmu</string>
+    <string name="about_by">Le %1$s</string>
+    <string name="about_credits">Buíochas</string>
+    <string name="about_credits_text">Tógann OneAEmu ar obair daoine eile:</string>
+    <string name="vs_wifi_networks">Líonraí Wi-Fi</string>
+    <string name="vs_sim_details">Oibreoir agus uimhir</string>
 </resources>

@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">Dasar SELinux perisian tegar itu sendiri dimuatkan dan dirujuk, tetapi tiada apa pun yang pernah dinafikan; pelanggaran hanya dilog. Berkuat kuasa selepas VM dimulakan semula sepenuhnya.</string>
     <string name="storage_ignore_title">Anda pasti mahu abaikan?</string>
     <string name="storage_ignore_text">Ini mungkin menyebabkan masalah yang tidak dijangka</string>
+    <string name="vs_fb_copy">Salin skrin melalui framebuffer</string>
+    <string name="vs_fb_copy_sub">Cara lama memaparkan skrin: setiap bingkai yang disusun sistem pada GPU disalin ke framebuffer tetamu dan dipaparkan dari situ. Lebih perlahan; hidupkan hanya jika ROM memaparkan skrin hitam, beku atau salah. Berkuat kuasa pada permulaan seterusnya.</string>
+    <string name="about_title">Perihal OneAEmu</string>
+    <string name="about_by">Oleh %1$s</string>
+    <string name="about_credits">Penghargaan</string>
+    <string name="about_credits_text">OneAEmu dibina atas hasil kerja orang lain:</string>
+    <string name="vs_wifi_networks">Rangkaian Wi-Fi</string>
+    <string name="vs_sim_details">Pengendali dan nombor</string>
 </resources>

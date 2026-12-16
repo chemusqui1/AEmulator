@@ -1057,4 +1057,12 @@
     <string name="vs_selinux_permissive_sub">Lastni pravilnik SELinux strojno-programske opreme se naloži in preverja, a nič se ne zavrne; kršitve se le beležijo. Velja po popolnem ponovnem zagonu VM.</string>
     <string name="storage_ignore_title">Ali res želite prezreti?</string>
     <string name="storage_ignore_text">To lahko povzroči nepričakovane težave</string>
+    <string name="vs_fb_copy">Kopiraj zaslon prek medpomnilnika slik</string>
+    <string name="vs_fb_copy_sub">Starejši način prikaza zaslona: vsaka slika, ki jo sistem sestavi na GPU, se kopira v medpomnilnik slik gosta in prikaže od tam. Počasneje; vklopite le, če ROM prikazuje črn, zamrznjen ali napačen zaslon. Velja ob naslednjem zagonu.</string>
+    <string name="about_title">O aplikaciji OneAEmu</string>
+    <string name="about_by">Avtor: %1$s</string>
+    <string name="about_credits">Zahvale</string>
+    <string name="about_credits_text">OneAEmu temelji na delu drugih:</string>
+    <string name="vs_wifi_networks">Omrežja Wi-Fi</string>
+    <string name="vs_sim_details">Operater in številka</string>
 </resources>

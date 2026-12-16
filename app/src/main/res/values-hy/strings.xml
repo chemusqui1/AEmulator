@@ -1053,4 +1053,12 @@
     <string name="vs_selinux_permissive_sub">Ծրագրաշարի սեփական SELinux քաղաքականությունը բեռնվում և ստուգվում է, բայց ոչինչ երբեք չի մերժվում. խախտումները միայն գրանցվում են։ Գործում է ՎՄ-ի ամբողջական վերագործարկումից հետո։</string>
     <string name="storage_ignore_title">Վստա՞հ եք, որ ուզում եք անտեսել։</string>
     <string name="storage_ignore_text">Սա կարող է անսպասելի խնդիրներ առաջացնել</string>
+    <string name="vs_fb_copy">Պատճենել էկրանը կադրային բուֆերի միջոցով</string>
+    <string name="vs_fb_copy_sub">Էկրանը ցուցադրելու ավելի հին եղանակ. յուրաքանչյուր կադր, որ համակարգը կազմում է GPU-ում, պատճենվում է հյուրի կադրային բուֆեր և ցուցադրվում այնտեղից։ Ավելի դանդաղ է. միացրեք միայն եթե ROM-ը ցույց է տալիս սև, սառած կամ սխալ էկրան։ Կկիրառվի հաջորդ մեկնարկին։</string>
+    <string name="about_title">OneAEmu-ի մասին</string>
+    <string name="about_by">Հեղինակ՝ %1$s</string>
+    <string name="about_credits">Երախտագիտություն</string>
+    <string name="about_credits_text">OneAEmu-ն հիմնված է ուրիշների աշխատանքի վրա.</string>
+    <string name="vs_wifi_networks">Wi-Fi ցանցեր</string>
+    <string name="vs_sim_details">Օպերատոր և համար</string>
 </resources>

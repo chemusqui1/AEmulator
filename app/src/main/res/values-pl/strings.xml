@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">Własne zasady SELinux oprogramowania są wczytywane i sprawdzane, ale nic nie jest blokowane; naruszenia są tylko rejestrowane. Działa po pełnym restarcie VM.</string>
     <string name="storage_ignore_title">Czy na pewno chcesz zignorować?</string>
     <string name="storage_ignore_text">Może to spowodować nieoczekiwane problemy</string>
+    <string name="vs_fb_copy">Kopiuj ekran przez framebuffer</string>
+    <string name="vs_fb_copy_sub">Starszy sposób wyświetlania ekranu: każda klatka, którą system składa na GPU, jest kopiowana do framebuffera gościa i wyświetlana stamtąd. Wolniejsze; włącz tylko wtedy, gdy ROM pokazuje czarny, zamrożony lub błędny ekran. Działa od następnego uruchomienia.</string>
+    <string name="about_title">O aplikacji OneAEmu</string>
+    <string name="about_by">Autor: %1$s</string>
+    <string name="about_credits">Podziękowania</string>
+    <string name="about_credits_text">OneAEmu opiera się na pracy innych:</string>
+    <string name="vs_wifi_networks">Sieci Wi-Fi</string>
+    <string name="vs_sim_details">Operator i numer</string>
 </resources>

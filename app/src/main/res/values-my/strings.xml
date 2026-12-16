@@ -1052,4 +1052,12 @@
     <string name="vs_selinux_permissive_sub">Firmware ၏ကိုယ်ပိုင် SELinux မူဝါဒကို ဖွင့်၍ စစ်ဆေးသော်လည်း မည်သည့်အရာကိုမျှ မငြင်းပယ်ပါ၊ ချိုးဖောက်မှုများကိုသာ မှတ်တမ်းတင်သည်။ VM ကို အပြည့်အဝ ပြန်စတင်ပြီးနောက် အကျိုးသက်ရောက်သည်။</string>
     <string name="storage_ignore_title">လျစ်လျူရှုလိုသည်မှာ သေချာပါသလား။</string>
     <string name="storage_ignore_text">ဤသို့ပြုလုပ်ခြင်းသည် မမျှော်လင့်သော ပြဿနာများ ဖြစ်စေနိုင်သည်</string>
+    <string name="vs_fb_copy">Framebuffer မှတစ်ဆင့် မျက်နှာပြင်ကို ကူးယူရန်</string>
+    <string name="vs_fb_copy_sub">မျက်နှာပြင်ပြသည့် နည်းဟောင်း- စနစ်က GPU ပေါ်တွင် ပေါင်းစပ်သည့် frame တိုင်းကို guest ၏ framebuffer သို့ ကူးယူပြီး ထိုနေရာမှ ပြသသည်။ ပိုနှေးသည်၊ ROM တစ်ခုက မည်း၊ ရပ်တန့် သို့မဟုတ် မှားသော မျက်နှာပြင်ပြမှသာ ဖွင့်ပါ။ နောက်တစ်ကြိမ် စတင်ချိန်တွင် သက်ရောက်မည်။</string>
+    <string name="about_title">OneAEmu အကြောင်း</string>
+    <string name="about_by">%1$s မှ</string>
+    <string name="about_credits">ကျေးဇူးတင်လွှာ</string>
+    <string name="about_credits_text">OneAEmu သည် အခြားသူများ၏ လုပ်ဆောင်ချက်များအပေါ် အခြေခံထားသည်-</string>
+    <string name="vs_wifi_networks">Wi-Fi ကွန်ရက်များ</string>
+    <string name="vs_sim_details">အော်ပရေတာနှင့် နံပါတ်</string>
 </resources>

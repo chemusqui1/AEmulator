@@ -958,4 +958,12 @@
     <string name="vs_selinux_permissive_sub">फ़र्मवेयर की अपनी SELinux नीति लोड होती है और देखी जाती है, लेकिन कभी कुछ नहीं रोका जाता; उल्लंघन सिर्फ़ लॉग होते हैं। VM के पूरे रीस्टार्ट के बाद लागू होता है।</string>
     <string name="storage_ignore_title">क्या आप वाकई अनदेखा करना चाहते हैं?</string>
     <string name="storage_ignore_text">इससे अनपेक्षित समस्याएँ हो सकती हैं</string>
+    <string name="vs_fb_copy">फ़्रेमबफ़र के ज़रिए स्क्रीन कॉपी करें</string>
+    <string name="vs_fb_copy_sub">स्क्रीन दिखाने का पुराना तरीका: सिस्टम GPU पर जो भी फ़्रेम बनाता है, वह गेस्ट के फ़्रेमबफ़र में कॉपी होकर वहाँ से दिखाया जाता है। धीमा है; इसे तभी चालू करें जब कोई ROM काली, अटकी हुई या गलत स्क्रीन दिखाए। अगली बार शुरू करने पर लागू होगा।</string>
+    <string name="about_title">OneAEmu के बारे में</string>
+    <string name="about_by">%1$s द्वारा</string>
+    <string name="about_credits">आभार</string>
+    <string name="about_credits_text">OneAEmu दूसरों के काम पर आधारित है:</string>
+    <string name="vs_wifi_networks">Wi-Fi नेटवर्क</string>
+    <string name="vs_sim_details">ऑपरेटर और नंबर</string>
 </resources>

@@ -956,4 +956,12 @@
     <string name="vs_selinux_permissive_sub">Vlastní zásady SELinux firmwaru se načtou a kontrolují, ale nic se nikdy nezakáže; porušení se jen zapisují. Projeví se po úplném restartu VM.</string>
     <string name="storage_ignore_title">Opravdu chcete ignorovat?</string>
     <string name="storage_ignore_text">Může to způsobit neočekávané problémy</string>
+    <string name="vs_fb_copy">Kopírovat obrazovku přes framebuffer</string>
+    <string name="vs_fb_copy_sub">Starší způsob zobrazení obrazovky: každý snímek, který systém složí na GPU, se zkopíruje do framebufferu hosta a zobrazí odtud. Pomalejší; zapněte jen tehdy, když ROM ukazuje černou, zamrzlou nebo špatnou obrazovku. Projeví se při dalším spuštění.</string>
+    <string name="about_title">O aplikaci OneAEmu</string>
+    <string name="about_by">Autor: %1$s</string>
+    <string name="about_credits">Poděkování</string>
+    <string name="about_credits_text">OneAEmu staví na práci ostatních:</string>
+    <string name="vs_wifi_networks">Sítě Wi-Fi</string>
+    <string name="vs_sim_details">Operátor a číslo</string>
 </resources>

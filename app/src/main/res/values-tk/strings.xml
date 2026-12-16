@@ -1056,4 +1056,12 @@
     <string name="vs_selinux_permissive_sub">Proşiwkanyň öz SELinux syýasaty ýüklenýär we barlanýar, ýöne hiç zat gadagan edilmeýär; düzgün bozmalar diňe žurnala ýazylýar. VM doly täzeden işe girizilenden soň güýje girýär.</string>
     <string name="storage_ignore_title">Üns bermezlik etmek isleýändigiňize ynanýarsyňyzmy?</string>
     <string name="storage_ignore_text">Bu garaşylmadyk meselelere sebäp bolup biler</string>
+    <string name="vs_fb_copy">Ekrany framebuffer arkaly göçür</string>
+    <string name="vs_fb_copy_sub">Ekrany görkezmegiň köne usuly: ulgamyň GPU-da düzýän her kadry myhmanyň framebuffer-ine göçürilýär we şol ýerden görkezilýär. Haýal; diňe ROM gara, doňan ýa-da nädogry ekran görkezse açyň. Indiki başlanda güýje girýär.</string>
+    <string name="about_title">OneAEmu barada</string>
+    <string name="about_by">Awtory: %1$s</string>
+    <string name="about_credits">Minnetdarlyk</string>
+    <string name="about_credits_text">OneAEmu beýlekileriň işine daýanýar:</string>
+    <string name="vs_wifi_networks">Wi-Fi ulgamlary</string>
+    <string name="vs_sim_details">Operator we belgi</string>
 </resources>

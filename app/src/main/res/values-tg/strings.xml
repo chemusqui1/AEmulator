@@ -1056,4 +1056,12 @@
     <string name="vs_selinux_permissive_sub">Сиёсати SELinux-и худи прошивка бор ва санҷида мешавад, аммо ҳеҷ чиз рад намешавад; вайронкуниҳо танҳо сабт мешаванд. Пас аз аз нав оғоз кардани пурраи ВМ амал мекунад.</string>
     <string name="storage_ignore_title">Мутмаин ҳастед, ки мехоҳед нодида гиред?</string>
     <string name="storage_ignore_text">Ин метавонад мушкилоти ғайричашмдошт ба вуҷуд орад</string>
+    <string name="vs_fb_copy">Нусхабардории экран тавассути фреймбуфер</string>
+    <string name="vs_fb_copy_sub">Усули кӯҳнаи нишон додани экран: ҳар кадре, ки система дар GPU месозад, ба фреймбуфери меҳмон нусхабардорӣ шуда, аз он ҷо нишон дода мешавад. Сусттар аст; танҳо вақте фаъол кунед, ки ROM экрани сиёҳ, яхкарда ё нодуруст нишон диҳад. Ҳангоми оғози навбатӣ татбиқ мешавад.</string>
+    <string name="about_title">Дар бораи OneAEmu</string>
+    <string name="about_by">Муаллиф: %1$s</string>
+    <string name="about_credits">Миннатдорӣ</string>
+    <string name="about_credits_text">OneAEmu ба кори дигарон такя мекунад:</string>
+    <string name="vs_wifi_networks">Шабакаҳои Wi-Fi</string>
+    <string name="vs_sim_details">Оператор ва рақам</string>
 </resources>

@@ -1053,4 +1053,12 @@
     <string name="vs_selinux_permissive_sub">პროგრამული უზრუნველყოფის საკუთარი SELinux პოლიტიკა იტვირთება და მოწმდება, მაგრამ არაფერი იკრძალება; დარღვევები მხოლოდ ჟურნალში იწერება. ძალაში შედის VM-ის სრული გადატვირთვის შემდეგ.</string>
     <string name="storage_ignore_title">ნამდვილად გსურთ იგნორირება?</string>
     <string name="storage_ignore_text">ამან შესაძლოა გაუთვალისწინებელი პრობლემები გამოიწვიოს</string>
+    <string name="vs_fb_copy">ეკრანის კოპირება ფრეიმბუფერით</string>
+    <string name="vs_fb_copy_sub">ეკრანის ჩვენების ძველი გზა: ყოველი კადრი, რომელსაც სისტემა GPU-ზე აწყობს, კოპირდება სტუმრის ფრეიმბუფერში და იქიდან ჩანს. უფრო ნელია; ჩართეთ მხოლოდ მაშინ, თუ ROM შავ, გაყინულ ან არასწორ ეკრანს აჩვენებს. ძალაში შედის შემდეგ გაშვებაზე.</string>
+    <string name="about_title">OneAEmu-ს შესახებ</string>
+    <string name="about_by">ავტორი: %1$s</string>
+    <string name="about_credits">მადლობები</string>
+    <string name="about_credits_text">OneAEmu სხვების ნაშრომს ეყრდნობა:</string>
+    <string name="vs_wifi_networks">Wi-Fi ქსელები</string>
+    <string name="vs_sim_details">ოპერატორი და ნომერი</string>
 </resources>

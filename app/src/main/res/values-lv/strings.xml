@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">Aparātprogrammatūras SELinux politika tiek ielādēta un pārbaudīta, bet nekas netiek liegts; pārkāpumi tiek tikai reģistrēti. Stājas spēkā pēc pilnas VM restartēšanas.</string>
     <string name="storage_ignore_title">Vai tiešām vēlaties ignorēt?</string>
     <string name="storage_ignore_text">Tas var izraisīt neparedzētas problēmas</string>
+    <string name="vs_fb_copy">Kopēt ekrānu caur kadru buferi</string>
+    <string name="vs_fb_copy_sub">Vecāks ekrāna rādīšanas veids: katrs kadrs, ko sistēma salikusi GPU, tiek kopēts viesa kadru buferī un rādīts no turienes. Lēnāk; ieslēdziet tikai tad, ja ROM rāda melnu, sastingušu vai nepareizu ekrānu. Stāsies spēkā nākamajā palaišanā.</string>
+    <string name="about_title">Par OneAEmu</string>
+    <string name="about_by">Autors: %1$s</string>
+    <string name="about_credits">Pateicības</string>
+    <string name="about_credits_text">OneAEmu balstās uz citu darbu:</string>
+    <string name="vs_wifi_networks">Wi-Fi tīkli</string>
+    <string name="vs_sim_details">Operators un numurs</string>
 </resources>

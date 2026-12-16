@@ -1056,4 +1056,12 @@
     <string name="vs_selinux_permissive_sub">Politica SELinux proprie a firmware-ului este încărcată și consultată, dar nimic nu este refuzat; încălcările sunt doar înregistrate. Se aplică după repornirea completă a VM.</string>
     <string name="storage_ignore_title">Sigur vrei să ignori?</string>
     <string name="storage_ignore_text">Acest lucru poate cauza probleme neașteptate</string>
+    <string name="vs_fb_copy">Copiază ecranul prin framebuffer</string>
+    <string name="vs_fb_copy_sub">Mod mai vechi de afișare a ecranului: fiecare cadru pe care sistemul îl compune pe GPU este copiat în framebufferul oaspetelui și afișat de acolo. Mai lent; activează doar dacă un ROM afișează un ecran negru, înghețat sau greșit. Se aplică la următoarea pornire.</string>
+    <string name="about_title">Despre OneAEmu</string>
+    <string name="about_by">De %1$s</string>
+    <string name="about_credits">Mulțumiri</string>
+    <string name="about_credits_text">OneAEmu se bazează pe munca altora:</string>
+    <string name="vs_wifi_networks">Rețele Wi-Fi</string>
+    <string name="vs_sim_details">Operator și număr</string>
 </resources>

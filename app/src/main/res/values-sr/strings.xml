@@ -959,4 +959,12 @@
     <string name="vs_selinux_permissive_sub">SELinux смернице самог фирмвера се учитавају и проверавају, али се ништа не одбија; кршења се само бележе. Примењује се после потпуног поновног покретања ВМ.</string>
     <string name="storage_ignore_title">Да ли сте сигурни да желите да занемарите?</string>
     <string name="storage_ignore_text">Ово може да изазове неочекиване проблеме</string>
+    <string name="vs_fb_copy">Копирај екран преко фрејмбафера</string>
+    <string name="vs_fb_copy_sub">Старији начин приказа екрана: сваки кадар који систем састави на GPU-у копира се у фрејмбафер госта и приказује одатле. Спорије је; укључи само ако ROM приказује црн, замрзнут или погрешан екран. Примењује се при следећем покретању.</string>
+    <string name="about_title">О апликацији OneAEmu</string>
+    <string name="about_by">Аутор: %1$s</string>
+    <string name="about_credits">Заслуге</string>
+    <string name="about_credits_text">OneAEmu се ослања на рад других:</string>
+    <string name="vs_wifi_networks">Wi-Fi мреже</string>
+    <string name="vs_sim_details">Оператер и број</string>
 </resources>

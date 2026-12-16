@@ -1052,4 +1052,12 @@
     <string name="vs_selinux_permissive_sub">Mikroproqramın öz SELinux siyasəti yüklənir və yoxlanılır, amma heç nə qadağan edilmir; pozuntular yalnız jurnala yazılır. VM tam yenidən başladıldıqdan sonra qüvvəyə minir.</string>
     <string name="storage_ignore_title">Nəzərə almamaq istədiyinizə əminsiniz?</string>
     <string name="storage_ignore_text">Bu, gözlənilməz problemlərə səbəb ola bilər</string>
+    <string name="vs_fb_copy">Ekranı framebuffer vasitəsilə köçür</string>
+    <string name="vs_fb_copy_sub">Ekranı göstərməyin köhnə üsulu: sistemin GPU-da qurduğu hər kadr qonağın framebuffer-inə köçürülür və oradan göstərilir. Daha yavaşdır; yalnız ROM qara, donmuş və ya səhv ekran göstərirsə aktivləşdirin. Növbəti başlanğıcda tətbiq olunur.</string>
+    <string name="about_title">OneAEmu haqqında</string>
+    <string name="about_by">Müəllif: %1$s</string>
+    <string name="about_credits">Təşəkkürlər</string>
+    <string name="about_credits_text">OneAEmu başqalarının işinə əsaslanır:</string>
+    <string name="vs_wifi_networks">Wi-Fi şəbəkələri</string>
+    <string name="vs_sim_details">Operator və nömrə</string>
 </resources>

@@ -5,6 +5,8 @@ package app.aemu.ui.sesl
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -242,6 +244,52 @@ fun ListItem(
                 androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
                 Box(Modifier.widthIn(max = maxTrailing)) {
                     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides c.onSurfaceVariant) { trailingContent() }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Material 3's AlertDialog, or in the One UI screens a dialog with the look of SESL's own (AppCompat) one: a 26dp
+ * rounded card, the title on the left, the content, then the buttons side by side in plain bold type with a thin
+ * line between them. For dialogs whose content is Compose (fields, lists), which SESL's dialog cannot hold.
+ */
+@Composable
+fun AlertDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: @Composable (() -> Unit)? = null,
+    icon: @Composable (() -> Unit)? = null,
+    title: @Composable (() -> Unit)? = null,
+    text: @Composable (() -> Unit)? = null,
+) {
+    if (!LocalSeslHost.current) return androidx.compose.material3.AlertDialog(onDismissRequest, confirmButton, modifier,
+        dismissButton, icon, title, text)
+    val c = MaterialTheme.colorScheme
+    androidx.compose.ui.window.Dialog(onDismissRequest) {
+        androidx.compose.material3.Surface(modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+            color = c.surfaceContainerHigh, contentColor = c.onSurface) {
+            androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp, bottom = 8.dp)) {
+                if (title != null) Box(Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) { title() }
+                }
+                if (text != null) Box(Modifier.weight(1f, fill = false).padding(horizontal = 24.dp)) {
+                    androidx.compose.runtime.CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.bodyLarge) { text() }
+                }
+                // SESL's buttons: plain, bold, the colour of the text, side by side
+                MaterialTheme(colorScheme = c.copy(primary = c.onSurface), typography = MaterialTheme.typography.copy(
+                    labelLarge = MaterialTheme.typography.labelLarge.copy(fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))) {
+                    androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).height(52.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (dismissButton != null) {
+                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { dismissButton() }
+                            Box(Modifier.width(1.dp).height(20.dp).background(c.outlineVariant))
+                        }
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { confirmButton() }
+                    }
                 }
             }
         }

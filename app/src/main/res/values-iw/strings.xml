@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">מדיניות SELinux של הקושחה עצמה נטענת ונבדקת, אבל שום דבר לא נדחה אף פעם; הפרות רק נרשמות ביומן. נכנס לתוקף אחרי הפעלה מחדש מלאה של המכונה הווירטואלית.</string>
     <string name="storage_ignore_title">בטוח שברצונך להתעלם?</string>
     <string name="storage_ignore_text">הפעולה עלולה לגרום לבעיות בלתי צפויות</string>
+    <string name="vs_fb_copy">העתקת המסך דרך ה-framebuffer</string>
+    <string name="vs_fb_copy_sub">דרך ישנה יותר להצגת המסך: כל פריים שהמערכת מרכיבה ב-GPU מועתק ל-framebuffer של האורח ומוצג משם. איטי יותר; הפעילו רק אם ROM מציג מסך שחור, קפוא או שגוי. ייכנס לתוקף בהפעלה הבאה.</string>
+    <string name="about_title">אודות OneAEmu</string>
+    <string name="about_by">מאת %1$s</string>
+    <string name="about_credits">תודות</string>
+    <string name="about_credits_text">OneAEmu מתבסס על עבודתם של אחרים:</string>
+    <string name="vs_wifi_networks">רשתות Wi-Fi</string>
+    <string name="vs_sim_details">ספק ומספר</string>
 </resources>

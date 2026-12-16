@@ -747,14 +747,14 @@ private fun ContainerDialog(
         }
     }
 
-    AlertDialog(
+    app.aemu.ui.sesl.AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.ContentCopy, null, tint = MaterialTheme.colorScheme.primary) },
         title = {
             Text(
                 stringResource(R.string.vmos_add_title),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
+                style = if (LocalSeslHost.current) androidx.compose.material3.LocalTextStyle.current else MaterialTheme.typography.headlineSmall,
+                fontWeight = if (LocalSeslHost.current) null else androidx.compose.ui.text.font.FontWeight.Bold
             )
         },
         text = {
@@ -765,7 +765,7 @@ private fun ContainerDialog(
                 // Base ROM Card
                 Surface(
                     shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = if (LocalSeslHost.current) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainerHigh,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.padding(12.dp)) {
@@ -859,9 +859,9 @@ private fun ContainerDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onCreate(from, name.trim().ifEmpty { from.name }, copy, settings) }) {
-                Text(stringResource(R.string.container_create))
-            }
+            val create = { onCreate(from, name.trim().ifEmpty { from.name }, copy, settings) }
+            if (LocalSeslHost.current) TextButton(onClick = create) { Text(stringResource(R.string.container_create)) }
+            else Button(onClick = create) { Text(stringResource(R.string.container_create)) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }

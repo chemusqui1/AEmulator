@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">Chính sách SELinux của chính firmware được nạp và tra cứu, nhưng không bao giờ từ chối gì; vi phạm chỉ được ghi nhật ký. Có hiệu lực sau khi khởi động lại hoàn toàn máy ảo.</string>
     <string name="storage_ignore_title">Bạn có chắc muốn bỏ qua không?</string>
     <string name="storage_ignore_text">Việc này có thể gây ra sự cố không mong muốn</string>
+    <string name="vs_fb_copy">Sao chép màn hình qua framebuffer</string>
+    <string name="vs_fb_copy_sub">Cách hiển thị màn hình cũ hơn: mỗi khung hình hệ thống dựng trên GPU được sao chép vào framebuffer của máy khách và hiển thị từ đó. Chậm hơn; chỉ bật nếu ROM hiển thị màn hình đen, bị treo hoặc sai. Áp dụng ở lần khởi động tiếp theo.</string>
+    <string name="about_title">Giới thiệu OneAEmu</string>
+    <string name="about_by">Bởi %1$s</string>
+    <string name="about_credits">Ghi công</string>
+    <string name="about_credits_text">OneAEmu được xây dựng dựa trên công sức của người khác:</string>
+    <string name="vs_wifi_networks">Mạng Wi-Fi</string>
+    <string name="vs_sim_details">Nhà mạng và số điện thoại</string>
 </resources>

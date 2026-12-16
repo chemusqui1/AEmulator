@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">Nilo-load at kinokonsulta ang sariling patakaran ng SELinux ng firmware, pero walang kailanman tinatanggihan; itinatala lang ang mga paglabag. Magkakabisa pagkatapos ng buong pag-restart ng VM.</string>
     <string name="storage_ignore_title">Sigurado ka bang gusto mong huwag itong pansinin?</string>
     <string name="storage_ignore_text">Maaari itong magdulot ng mga hindi inaasahang problema</string>
+    <string name="vs_fb_copy">Kopyahin ang screen sa pamamagitan ng framebuffer</string>
+    <string name="vs_fb_copy_sub">Lumang paraan ng pagpapakita ng screen: bawat frame na binubuo ng system sa GPU ay kinokopya sa framebuffer ng guest at ipinapakita mula roon. Mas mabagal; i-on lang kung nagpapakita ang isang ROM ng itim, nakapirmi o maling screen. Magkakabisa sa susunod na pagsisimula.</string>
+    <string name="about_title">Tungkol sa OneAEmu</string>
+    <string name="about_by">Ni %1$s</string>
+    <string name="about_credits">Mga Pagkilala</string>
+    <string name="about_credits_text">Nakabatay ang OneAEmu sa gawa ng iba:</string>
+    <string name="vs_wifi_networks">Mga Wi-Fi network</string>
+    <string name="vs_sim_details">Operator at numero</string>
 </resources>

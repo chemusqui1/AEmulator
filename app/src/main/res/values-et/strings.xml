@@ -1053,4 +1053,12 @@
     <string name="vs_selinux_permissive_sub">Püsivara enda SELinuxi poliitika laaditakse ja seda kontrollitakse, kuid midagi ei keelata kunagi; rikkumised ainult logitakse. Jõustub pärast VM-i täielikku taaskäivitust.</string>
     <string name="storage_ignore_title">Kas soovite kindlasti ignoreerida?</string>
     <string name="storage_ignore_text">See võib põhjustada ootamatuid probleeme</string>
+    <string name="vs_fb_copy">Kopeeri ekraan kaadripuhvri kaudu</string>
+    <string name="vs_fb_copy_sub">Vanem viis ekraani näitamiseks: iga kaader, mille süsteem GPU-l koostab, kopeeritakse külalise kaadripuhvrisse ja näidatakse sealt. Aeglasem; lülita sisse ainult siis, kui ROM näitab musta, külmunud või valet ekraani. Rakendub järgmisel käivitusel.</string>
+    <string name="about_title">Teave OneAEmu kohta</string>
+    <string name="about_by">Autor: %1$s</string>
+    <string name="about_credits">Tänuavaldused</string>
+    <string name="about_credits_text">OneAEmu tugineb teiste tööle:</string>
+    <string name="vs_wifi_networks">Wi-Fi võrgud</string>
+    <string name="vs_sim_details">Operaator ja number</string>
 </resources>

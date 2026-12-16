@@ -958,4 +958,12 @@
     <string name="vs_selinux_permissive_sub">加载并查询固件自带的 SELinux 策略，但从不拒绝任何操作，只记录违规行为。完全重启虚拟机后生效。</string>
     <string name="storage_ignore_title">确定要忽略吗？</string>
     <string name="storage_ignore_text">这可能会导致意外问题</string>
+    <string name="vs_fb_copy">通过帧缓冲区复制屏幕</string>
+    <string name="vs_fb_copy_sub">旧的屏幕显示方式：系统在 GPU 上合成的每一帧都会复制到客户机的帧缓冲区并从那里显示。速度较慢；仅当 ROM 显示黑屏、卡住或显示错误时才开启。下次启动时生效。</string>
+    <string name="about_title">关于 OneAEmu</string>
+    <string name="about_by">作者：%1$s</string>
+    <string name="about_credits">致谢</string>
+    <string name="about_credits_text">OneAEmu 建立在他人的工作之上：</string>
+    <string name="vs_wifi_networks">Wi-Fi 网络</string>
+    <string name="vs_sim_details">运营商和号码</string>
 </resources>

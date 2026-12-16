@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">SELinux pravila samog firmvera učitavaju se i provjeravaju, ali ništa se ne odbija; kršenja se samo bilježe. Primjenjuje se nakon potpunog ponovnog pokretanja VM-a.</string>
     <string name="storage_ignore_title">Da li ste sigurni da želite zanemariti?</string>
     <string name="storage_ignore_text">Ovo može izazvati neočekivane probleme</string>
+    <string name="vs_fb_copy">Kopiraj ekran preko framebuffera</string>
+    <string name="vs_fb_copy_sub">Stariji način prikaza ekrana: svaki kadar koji sistem sastavi na GPU-u kopira se u framebuffer gosta i prikazuje odatle. Sporije je; uključi samo ako ROM prikazuje crn, zamrznut ili pogrešan ekran. Primjenjuje se pri sljedećem pokretanju.</string>
+    <string name="about_title">O aplikaciji OneAEmu</string>
+    <string name="about_by">Autor: %1$s</string>
+    <string name="about_credits">Zasluge</string>
+    <string name="about_credits_text">OneAEmu se oslanja na rad drugih:</string>
+    <string name="vs_wifi_networks">Wi-Fi mreže</string>
+    <string name="vs_sim_details">Operater i broj</string>
 </resources>

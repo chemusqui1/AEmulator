@@ -1054,4 +1054,12 @@
     <string name="vs_selinux_permissive_sub">Laiteohjelmiston oma SELinux-käytäntö ladataan ja sitä tarkistetaan, mutta mitään ei koskaan estetä; rikkomukset vain kirjataan. Tulee voimaan VM:n täyden uudelleenkäynnistyksen jälkeen.</string>
     <string name="storage_ignore_title">Haluatko varmasti ohittaa?</string>
     <string name="storage_ignore_text">Tämä voi aiheuttaa odottamattomia ongelmia</string>
+    <string name="vs_fb_copy">Kopioi näyttö kehyspuskurin kautta</string>
+    <string name="vs_fb_copy_sub">Vanhempi tapa näyttää näyttö: jokainen kuva, jonka järjestelmä koostaa GPU:lla, kopioidaan vieraan kehyspuskuriin ja näytetään sieltä. Hitaampi; ota käyttöön vain, jos ROM näyttää mustan, jumittuneen tai väärän näytön. Tulee voimaan seuraavalla käynnistyksellä.</string>
+    <string name="about_title">Tietoja OneAEmusta</string>
+    <string name="about_by">Tekijä: %1$s</string>
+    <string name="about_credits">Kiitokset</string>
+    <string name="about_credits_text">OneAEmu perustuu muiden työhön:</string>
+    <string name="vs_wifi_networks">Wi-Fi-verkot</string>
+    <string name="vs_sim_details">Operaattori ja numero</string>
 </resources>

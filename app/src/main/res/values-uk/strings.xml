@@ -958,4 +958,12 @@
     <string name="vs_selinux_permissive_sub">Власна політика SELinux прошивки завантажується та перевіряється, але ніщо не забороняється; порушення лише записуються в журнал. Набуває чинності після повного перезапуску ВМ.</string>
     <string name="storage_ignore_title">Ви впевнені, що хочете проігнорувати?</string>
     <string name="storage_ignore_text">Це може спричинити непередбачені проблеми</string>
+    <string name="vs_fb_copy">Копіювати екран через фреймбуфер</string>
+    <string name="vs_fb_copy_sub">Старіший спосіб показу екрана: кожен кадр, який система складає на GPU, копіюється у фреймбуфер гостя й показується звідти. Повільніше; вмикайте, лише якщо ROM показує чорний, завислий або неправильний екран. Застосовується під час наступного запуску.</string>
+    <string name="about_title">Про OneAEmu</string>
+    <string name="about_by">Автор: %1$s</string>
+    <string name="about_credits">Подяки</string>
+    <string name="about_credits_text">OneAEmu спирається на працю інших:</string>
+    <string name="vs_wifi_networks">Мережі Wi-Fi</string>
+    <string name="vs_sim_details">Оператор і номер</string>
 </resources>

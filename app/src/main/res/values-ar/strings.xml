@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">تُحمَّل سياسة SELinux الخاصة بالبرنامج الثابت ويُرجع إليها، لكن لا يُرفض شيء أبدًا؛ تُسجَّل المخالفات فقط. يسري بعد إعادة تشغيل كاملة للجهاز الافتراضي.</string>
     <string name="storage_ignore_title">هل أنت متأكد من أنك تريد التجاهل؟</string>
     <string name="storage_ignore_text">قد يتسبب هذا في مشكلات غير متوقعة</string>
+    <string name="vs_fb_copy">نسخ الشاشة عبر مخزن الإطارات</string>
+    <string name="vs_fb_copy_sub">طريقة أقدم لعرض الشاشة: كل إطار يركّبه النظام على وحدة GPU يُنسخ إلى مخزن إطارات الضيف ويُعرض من هناك. أبطأ؛ فعّلها فقط إذا أظهرت ROM شاشة سوداء أو متجمدة أو خاطئة. يسري في التشغيل التالي.</string>
+    <string name="about_title">حول OneAEmu</string>
+    <string name="about_by">بواسطة %1$s</string>
+    <string name="about_credits">الشكر والتقدير</string>
+    <string name="about_credits_text">يعتمد OneAEmu على عمل الآخرين:</string>
+    <string name="vs_wifi_networks">شبكات Wi-Fi</string>
+    <string name="vs_sim_details">المشغّل والرقم</string>
 </resources>

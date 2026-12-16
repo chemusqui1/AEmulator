@@ -958,4 +958,12 @@
     <string name="vs_selinux_permissive_sub">ファームウェア独自のSELinuxポリシーを読み込んで参照しますが、何も拒否せず、違反はログに記録されるだけです。VMの完全な再起動後に反映されます。</string>
     <string name="storage_ignore_title">本当に無視しますか？</string>
     <string name="storage_ignore_text">予期しない問題が発生する可能性があります</string>
+    <string name="vs_fb_copy">フレームバッファ経由で画面をコピー</string>
+    <string name="vs_fb_copy_sub">画面表示の旧方式：システムが GPU で合成した各フレームをゲストのフレームバッファにコピーし、そこから表示します。低速です。ROM の画面が黒い、固まる、または正しく表示されない場合にのみオンにしてください。次回起動時に適用されます。</string>
+    <string name="about_title">OneAEmu について</string>
+    <string name="about_by">作者：%1$s</string>
+    <string name="about_credits">クレジット</string>
+    <string name="about_credits_text">OneAEmu は他の人々の成果の上に成り立っています：</string>
+    <string name="vs_wifi_networks">Wi-Fi ネットワーク</string>
+    <string name="vs_sim_details">通信事業者と電話番号</string>
 </resources>

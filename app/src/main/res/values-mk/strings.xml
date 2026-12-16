@@ -956,4 +956,12 @@
     <string name="vs_selinux_permissive_sub">SELinux политиката на самиот фирмвер се вчитува и проверува, но ништо не се одбива; прекршувањата само се евидентираат. Важи по целосно рестартирање на ВМ.</string>
     <string name="storage_ignore_title">Дали сте сигурни дека сакате да игнорирате?</string>
     <string name="storage_ignore_text">Ова може да предизвика неочекувани проблеми</string>
+    <string name="vs_fb_copy">Копирај го екранот преку фрејмбаферот</string>
+    <string name="vs_fb_copy_sub">Постар начин на прикажување на екранот: секоја слика што системот ја составува на GPU се копира во фрејмбаферот на гостинот и се прикажува оттаму. Побавно; вклучете го само ако ROM прикажува црн, замрзнат или погрешен екран. Се применува при следното стартување.</string>
+    <string name="about_title">За OneAEmu</string>
+    <string name="about_by">Од %1$s</string>
+    <string name="about_credits">Заслуги</string>
+    <string name="about_credits_text">OneAEmu се потпира на трудот на други:</string>
+    <string name="vs_wifi_networks">Wi-Fi мрежи</string>
+    <string name="vs_sim_details">Оператор и број</string>
 </resources>

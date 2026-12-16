@@ -958,4 +958,12 @@
     <string name="vs_selinux_permissive_sub">Die SELinux-Richtlinie der Firmware wird geladen und abgefragt, aber nie wird etwas verweigert; Verstöße werden nur protokolliert. Wird nach einem vollständigen Neustart der VM wirksam.</string>
     <string name="storage_ignore_title">Wirklich ignorieren?</string>
     <string name="storage_ignore_text">Dies kann zu unerwarteten Problemen führen</string>
+    <string name="vs_fb_copy">Bildschirm über den Framebuffer kopieren</string>
+    <string name="vs_fb_copy_sub">Ältere Art der Bildschirmanzeige: Jedes Bild, das das System auf der GPU zusammensetzt, wird in den Framebuffer des Gasts kopiert und von dort angezeigt. Langsamer; nur einschalten, wenn ein ROM einen schwarzen, eingefrorenen oder falschen Bildschirm zeigt. Gilt ab dem nächsten Start.</string>
+    <string name="about_title">Über OneAEmu</string>
+    <string name="about_by">Von %1$s</string>
+    <string name="about_credits">Danksagungen</string>
+    <string name="about_credits_text">OneAEmu baut auf der Arbeit anderer auf:</string>
+    <string name="vs_wifi_networks">WLAN-Netzwerke</string>
+    <string name="vs_sim_details">Netzbetreiber und Nummer</string>
 </resources>

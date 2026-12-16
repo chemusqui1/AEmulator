@@ -1055,4 +1055,12 @@
     <string name="vs_selinux_permissive_sub">โหลดและตรวจสอบนโยบาย SELinux ของเฟิร์มแวร์เอง แต่ไม่ปฏิเสธสิ่งใดเลย เพียงบันทึกการละเมิดไว้ มีผลหลังรีสตาร์ต VM ทั้งหมด</string>
     <string name="storage_ignore_title">แน่ใจหรือไม่ว่าต้องการละเว้น</string>
     <string name="storage_ignore_text">การทำเช่นนี้อาจทำให้เกิดปัญหาที่ไม่คาดคิด</string>
+    <string name="vs_fb_copy">คัดลอกหน้าจอผ่านเฟรมบัฟเฟอร์</string>
+    <string name="vs_fb_copy_sub">วิธีแสดงหน้าจอแบบเก่า: ทุกเฟรมที่ระบบประกอบบน GPU จะถูกคัดลอกไปยังเฟรมบัฟเฟอร์ของเกสต์และแสดงจากที่นั่น ช้ากว่า เปิดใช้เฉพาะเมื่อ ROM แสดงหน้าจอดำ ค้าง หรือผิดพลาด มีผลในการเริ่มครั้งถัดไป</string>
+    <string name="about_title">เกี่ยวกับ OneAEmu</string>
+    <string name="about_by">โดย %1$s</string>
+    <string name="about_credits">เครดิต</string>
+    <string name="about_credits_text">OneAEmu สร้างขึ้นจากผลงานของผู้อื่น:</string>
+    <string name="vs_wifi_networks">เครือข่าย Wi-Fi</string>
+    <string name="vs_sim_details">ผู้ให้บริการและหมายเลข</string>
 </resources>
