@@ -6130,6 +6130,14 @@ class TreeFixer(
                     log("audio: MediaTek AudioFlinger, using the AOSP-layout HAL with vendor slot stubs")
                     "audio.primary.aosp-mtk.so"
                 }
+                // Added for OneAEmu (2026-12-16): Samsung 5.x/6.0 on the 32-bit engine (Galaxy A5 2016, 5.1.1). Its audio_format_t
+                // is 64 bits wide ("HAL format %lld not supported"), the same AudioFlinger the native engine already gives the
+                // fmt64 HAL (see installNative64): with the AOSP HAL the output opened but no frame ever reached the phone.
+                from == "audio.primary.default.so" && samsung && img.api in 21..23 &&
+                    contains(File(root, "system/lib/libaudioflinger.so"), "HAL format %ll") -> {
+                    log("audio: Samsung AudioFlinger with a 64-bit audio_format_t, using the fmt64 HAL")
+                    "audio.primary.fmt64.so"
+                }
                 directTrackAudio() -> "audio.primary.directtrack.so"
                 img.api >= 16 -> "audio.primary.aosp.so"
                 else -> from
