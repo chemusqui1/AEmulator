@@ -51,7 +51,10 @@ final class Bcast {
             for (int i = 0; i < p.length; i++) {
                 if (p[i] == Intent.class) a[i] = intent;
                 else if (p[i] == boolean.class) { boolIdx++; a[i] = Boolean.valueOf(sticky && boolIdx == 2); } // serialized (no), sticky
-                else if (p[i] == int.class) { a[i] = Integer.valueOf(ints == 3 && intIdx == 1 ? -1 : 0); intIdx++; } // resultCode, appOp, userId
+                // resultCode, appOp, userId. Modified for OneAEmu (2026-12-16): userId is USER_ALL (-1). The framework's own
+                // Wi-Fi sends its sticky state to all users; one of ours for user 0 "conflicts with existing global broadcast"
+                // and ActivityManager refuses it, so the framework's "disabled" stayed (Galaxy S III Neo, GT-I9300I 4.4.4).
+                else if (p[i] == int.class) { a[i] = Integer.valueOf(ints == 3 && intIdx == 1 ? -1 : ints >= 2 && intIdx == ints - 1 ? -1 : 0); intIdx++; }
                 else a[i] = null;
             }
             m.invoke(am, a);

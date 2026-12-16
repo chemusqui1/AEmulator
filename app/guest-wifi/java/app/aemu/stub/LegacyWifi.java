@@ -39,6 +39,7 @@ final class LegacyWifi {
     private boolean ready;
     private long nextProbe;
     private int probes;
+    private int overwrites;
 
     LegacyWifi(WifiConfig cfg, WifiService svc) {
         this.cfg = cfg;
@@ -65,6 +66,10 @@ final class LegacyWifi {
             scan = false;
             send(am, new Intent(SCAN_RESULTS), false);
         }
+        if (!dirty && sent > 0 && stickyOverwritten(am)) {
+            dirty = true;
+            if (overwrites++ < 3) Refl.log("Wi-Fi state overwritten by the framework's own service, published again");
+        }
         if (!dirty && now < nextAt) return;
         dirty = false;
         nextAt = now + (sent < 4 ? 6000L : 30000L);
@@ -73,6 +78,35 @@ final class LegacyWifi {
             if (sent++ == 0) Refl.log("legacy Wi-Fi state published (enabled=" + svc.isEnabled() + ", connected=" + svc.isConnected() + ")");
         } catch (Throwable t) {
             if (failures++ < 5) Refl.log("legacy publish failed: " + t);
+        }
+    }
+
+    /**
+     * Added for OneAEmu (2026-12-16): the framework's own WifiStateMachine still runs on 4.x, fails to start the supplicant
+     * ("Wi-Fi driver is unstable", then a reset) and broadcasts its own "disabled" state, which the status bar and
+     * ConnectivityService follow: the Wi-Fi dropped for up to half a minute each time (GT-I9300I 4.4.4). The current sticky
+     * WIFI_STATE_CHANGED is read once a second (registerReceiver with no receiver only returns it) and ours goes out again
+     * as soon as it differs.
+     */
+    private boolean stickyOverwritten(Object am) {
+        try {
+            Method m = null;
+            for (Method c : am.getClass().getMethods()) if (c.getName().equals("registerReceiver")) { m = c; break; }
+            if (m == null) return false;
+            Class<?>[] p = m.getParameterTypes();
+            Object[] a = new Object[p.length];
+            for (int i = 0; i < p.length; i++) {
+                if (p[i] == android.content.IntentFilter.class) a[i] = new android.content.IntentFilter(WIFI_STATE);
+                else if (p[i] == int.class) a[i] = Integer.valueOf(0);
+                else if (p[i] == boolean.class) a[i] = Boolean.FALSE;
+                else a[i] = null;
+            }
+            Object r = m.invoke(am, a);
+            if (!(r instanceof Intent)) return false;
+            int state = ((Intent) r).getIntExtra("wifi_state", -1);
+            return state != (svc.isEnabled() ? 3 : 1);
+        } catch (Throwable t) {
+            return false;
         }
     }
 
@@ -226,8 +260,11 @@ final class LegacyWifi {
                 } else if (p[i] == boolean.class) {
                     a[i] = Boolean.valueOf(boolIdx++ == 1 && sticky); // (..., serialized, sticky)
                 } else if (p[i] == int.class) {
-                    // (resultCode [, appOp] [, userId]): resultCode 0, appOp none (-1), user 0
-                    a[i] = Integer.valueOf(ints == 3 && intIdx == 1 ? -1 : 0);
+                    // (resultCode [, appOp] [, userId]): resultCode 0, appOp none (-1), all users (-1).
+                    // Modified for OneAEmu (2026-12-16): the userId was 0. The framework's own Wi-Fi state machine sends its
+                    // sticky WIFI_STATE_CHANGED to USER_ALL, and ActivityManager refused ours for user 0 ("conflicts with existing
+                    // global broadcast"): after its failed supplicant start the status bar kept "Wi-Fi off" (GT-I9300I 4.4.4).
+                    a[i] = Integer.valueOf(ints == 3 && intIdx == 1 ? -1 : ints >= 2 && intIdx == ints - 1 ? -1 : 0);
                     intIdx++;
                 } else {
                     a[i] = null;
