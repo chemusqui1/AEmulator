@@ -1,7 +1,7 @@
 name: Android CI
 
-# Personal patch: build on GitHub runners so the maintenance PC does not have to compile the 500 MB engine bundle.
-# Push to main / a branch, open a PR, or run manually. A v* tag publishes a GitHub Release.
+# OneAEmu CI (taken from dhava-gautama/AEmulator-Plus): unit tests and the debug/release APKs on every push to main and
+# every PR; run it by hand for any branch. A v* tag also publishes a GitHub Release, which the in-app updater reads.
 
 on:
   push:
@@ -12,7 +12,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write # needed by the tagged-release step; pulls/pushes only read by default
+  contents: write # needed by the tagged-release step
+  packages: read  # the One UI (SESL) libraries come from GitHub Packages (see settings.gradle.kts)
 
 concurrency:
   group: android-ci-${{ github.ref }}
@@ -29,6 +30,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
+      # settings.gradle.kts reads these for the tribalfs GitHub Packages repositories
+      GITHUB_ACTOR: ${{ github.actor }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Mapped at job level so the signing step can test it in `if:` (secrets are not allowed directly in if).
       SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
     steps:
@@ -48,7 +52,7 @@ jobs:
         run: |
           # `yes` ends with SIGPIPE once sdkmanager has read all licenses; do not fail the step on that.
           yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          sdkmanager --install "platforms;android-37.1" "build-tools;37.0.0" "platform-tools"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
@@ -78,7 +82,7 @@ jobs:
           set -euo pipefail
           sh gradlew --no-daemon --stacktrace --max-workers=2 \
             -Pkotlin.compiler.execution.strategy=in-process \
-            testReleaseUnitTest assembleDebug assembleRelease
+            testDebugUnitTest assembleDebug assembleRelease
 
       - name: Upload test reports
         if: always()
@@ -86,8 +90,8 @@ jobs:
         with:
           name: unit-test-results-${{ github.sha }}
           path: |
-            app/build/test-results/testReleaseUnitTest/**
-            app/build/reports/tests/testReleaseUnitTest/**
+            app/build/test-results/testDebugUnitTest/**
+            app/build/reports/tests/testDebugUnitTest/**
           if-no-files-found: ignore
           retention-days: 7
 
@@ -95,11 +99,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/AEmulator-Plus-personal-debug.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/OneAEmu-debug.apk
           release_apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$release_apk"
-          # The in-app updater only accepts names ending in -app.aemu.plus.apk (UpdateAssetPolicy.matches).
-          cp "$release_apk" dist/AEmulator-Plus-personal-app.aemu.plus.apk
+          # The in-app updater only accepts names ending in -app.aemu.one.apk (UpdateAssetPolicy.matches).
+          cp "$release_apk" dist/OneAEmu-app.aemu.one.apk
           ls -lh dist/
           sha256sum dist/*.apk > dist/SHA256SUMS.txt
           cat dist/SHA256SUMS.txt
@@ -107,8 +111,8 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
         with:
-          name: AEmulator-Plus-personal-debug-${{ github.sha }}
-          path: dist/AEmulator-Plus-personal-debug.apk
+          name: OneAEmu-debug-${{ github.sha }}
+          path: dist/OneAEmu-debug.apk
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -116,9 +120,9 @@ jobs:
       - name: Upload release APK
         uses: actions/upload-artifact@v7
         with:
-          name: AEmulator-Plus-personal-release-${{ github.sha }}
+          name: OneAEmu-release-${{ github.sha }}
           path: |
-            dist/AEmulator-Plus-personal-app.aemu.plus.apk
+            dist/OneAEmu-app.aemu.one.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
@@ -130,17 +134,13 @@ jobs:
         with:
           name: ${{ github.ref_name }}
           body: |
-            Personal patch build of AEmulator Plus, produced by GitHub Actions.
+            OneAEmu build produced by GitHub Actions (AEmulator Plus base, package app.aemu.one).
+            It installs next to AEmulator Plus.
 
-            **Unofficial** — not the upstream release. It uses a separate signing key, so uninstall an official
-            AEmulator Plus build before installing this one. See the repository README and
-            `docs/personal-patch.md` for the included patch queue.
-
-            Installable APK: `AEmulator-Plus-personal-app.aemu.plus.apk`.
-            The debug build is available as a workflow artifact for this tag.
+            Installable APK: `OneAEmu-app.aemu.one.apk`.
           files: |
-            dist/AEmulator-Plus-personal-app.aemu.plus.apk
-            dist/AEmulator-Plus-personal-debug.apk
+            dist/OneAEmu-app.aemu.one.apk
+            dist/OneAEmu-debug.apk
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
         env:
