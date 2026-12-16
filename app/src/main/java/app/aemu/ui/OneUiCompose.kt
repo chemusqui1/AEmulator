@@ -65,3 +65,54 @@ internal class VmSettingsEmbed {
     var canSave by mutableStateOf(true)
     var save: () -> Unit = {}
 }
+
+/**
+ * A SESL (AppCompat) AlertDialog shown from Compose while this is in the composition: One UI's dialog with its
+ * buttons, list rows or a text box. Leaving the composition closes it; Back / outside touches call [onDismiss].
+ * [items]: rows to tap ([onItem]); [input]: the starting text of a single-line box, handed to [onPositive].
+ */
+@Composable
+fun SeslDialog(
+    title: CharSequence?,
+    message: CharSequence? = null,
+    positive: String? = null,
+    negative: String? = null,
+    destructive: Boolean = false,
+    items: List<CharSequence>? = null,
+    checkedItem: Int = -1,
+    input: String? = null,
+    inputHint: String? = null,
+    onItem: (Int) -> Unit = {},
+    onPositive: (String) -> Unit = {},
+    onDismiss: () -> Unit,
+) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val dismiss by rememberUpdatedState(onDismiss)
+    val pos by rememberUpdatedState(onPositive)
+    val item by rememberUpdatedState(onItem)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        var box: android.widget.EditText? = null
+        val b = androidx.appcompat.app.AlertDialog.Builder(ctx)
+        if (title != null) b.setTitle(title)
+        if (message != null) b.setMessage(message)
+        if (items != null) {
+            val arr = items.toTypedArray()
+            if (checkedItem >= 0) b.setSingleChoiceItems(arr, checkedItem) { _, i -> item(i) } else b.setItems(arr) { _, i -> item(i) }
+        }
+        if (input != null) {
+            box = androidx.appcompat.widget.AppCompatEditText(ctx).apply {
+                setText(input); setSelection(input.length); isSingleLine = true; hint = inputHint
+            }
+            val pad = (24 * ctx.resources.displayMetrics.density).toInt()
+            b.setView(android.widget.FrameLayout(ctx).apply { setPadding(pad, pad / 3, pad, 0); addView(box) })
+        }
+        if (positive != null) b.setPositiveButton(positive) { _, _ -> pos(box?.text?.toString() ?: "") }
+        if (negative != null) b.setNegativeButton(negative) { _, _ -> dismiss() }
+        b.setOnCancelListener { dismiss() }
+        val d = b.create()
+        if (input != null) d.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        d.show()
+        if (destructive) d.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(0xFFE63E3E.toInt())
+        onDispose { d.setOnCancelListener(null); d.dismiss() }
+    }
+}

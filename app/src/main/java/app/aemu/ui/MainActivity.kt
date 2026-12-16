@@ -552,7 +552,16 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
     imp.choice?.let { c ->
         PartitionChoiceDialog(c, onPick = model::answerChoice, onCancel = { model.answerChoice(PartitionChooser.CANCEL) })
     }
-    resetFor?.let { img ->
+    val sesl = LocalSeslHost.current
+    if (sesl) resetFor?.let { img ->
+        SeslDialog(title = stringResource(R.string.reset_title, img.name), message = stringResource(R.string.reset_text),
+            positive = stringResource(R.string.reset_data), negative = stringResource(R.string.cancel), destructive = true,
+            onPositive = {
+                resetFor = null
+                if (model.vmRunning()) android.widget.Toast.makeText(ctx, R.string.reset_running, android.widget.Toast.LENGTH_LONG).show()
+                else model.resetData(img)
+            }, onDismiss = { resetFor = null })
+    } else resetFor?.let { img ->
         AlertDialog(
             onDismissRequest = { resetFor = null },
             icon = { Icon(Icons.Rounded.Delete, null) },
@@ -566,7 +575,12 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
             dismissButton = { TextButton(onClick = { resetFor = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    deleteFor?.let { img ->
+    if (sesl) deleteFor?.let { img ->
+        SeslDialog(title = stringResource(R.string.delete_title, img.name),
+            message = stringResource(R.string.delete_text, Formatter.formatShortFileSize(ctx, img.sizeBytes)),
+            positive = stringResource(R.string.delete), negative = stringResource(R.string.cancel), destructive = true,
+            onPositive = { model.delete(img); deleteFor = null }, onDismiss = { deleteFor = null })
+    } else deleteFor?.let { img ->
         AlertDialog(
             onDismissRequest = { deleteFor = null },
             icon = { Icon(Icons.Rounded.Delete, null) },
@@ -577,7 +591,12 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
             dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
-    renameFor?.let { img ->
+    if (sesl) renameFor?.let { img ->
+        SeslDialog(title = stringResource(R.string.name), input = img.name,
+            positive = stringResource(R.string.save), negative = stringResource(R.string.cancel),
+            onPositive = { name -> model.rename(img, name.trim().ifEmpty { img.name }); renameFor = null },
+            onDismiss = { renameFor = null })
+    } else renameFor?.let { img ->
         var name by remember { mutableStateOf(img.name) }
         AlertDialog(
             onDismissRequest = { renameFor = null },
@@ -1051,6 +1070,9 @@ private fun FirmwareFolderCard(onImport: (java.io.File) -> Unit) {
 
 @Composable
 private fun HelpDialog(onDismiss: () -> Unit) {
+    if (LocalSeslHost.current) return SeslDialog(title = stringResource(R.string.help_title),
+        message = stringResource(R.string.help_text), positive = stringResource(R.string.ok), onPositive = { onDismiss() },
+        onDismiss = onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.help_title)) },

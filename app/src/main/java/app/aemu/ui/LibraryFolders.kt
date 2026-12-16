@@ -110,6 +110,9 @@ internal fun FolderHeader(
 internal fun FolderNameDialog(title: Int, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var name by remember { mutableStateOf(initial) }
     val fallback = stringResource(R.string.folder_default_name)
+    if (LocalSeslHost.current) return SeslDialog(title = stringResource(title), input = initial,
+        inputHint = stringResource(R.string.name), positive = stringResource(R.string.save), negative = stringResource(R.string.cancel),
+        onPositive = { onConfirm(it.trim().ifEmpty { fallback }) }, onDismiss = onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.CreateNewFolder, null) },
@@ -134,6 +137,15 @@ internal fun MoveToFolderDialog(
 ) {
     val current = layout.folderOf(img.id)
     val transparent = ListItemDefaults.colors(containerColor = Color.Transparent)
+    if (LocalSeslHost.current) {
+        // One UI: a single-choice list (out of folders, each folder), "New folder…" as the neutral action
+        val ids = listOf<String?>(null) + layout.top.filter { layout.folders[it] != null }
+        val names = ids.map { id -> if (id == null) stringResource(R.string.folder_none) else layout.folders[id]!!.name } +
+            stringResource(R.string.folder_new_dots)
+        return SeslDialog(title = img.name, items = names, checkedItem = ids.indexOf(current).coerceAtLeast(0),
+            negative = stringResource(R.string.cancel),
+            onItem = { i -> if (i < ids.size) onPick(ids[i]) else onNew() }, onDismiss = onDismiss)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Rounded.FolderOpen, null) },
