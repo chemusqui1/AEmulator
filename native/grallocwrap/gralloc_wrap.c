@@ -224,19 +224,34 @@ static int w_lock_ycbcr(const struct gralloc_module *m, const void *hnd, int usa
 #define EXTRA 0L
 #endif
 
+/* FREE_AT_48 (Samsung 4.4, Galaxy S3 Neo GT-I9300I): the firmware's alloc_device_t has an allocation with one more argument at +0x40,
+ * the usual alloc at +0x44 and free at +0x48, and its libui calls them there (the extended one only when that argument is not 0).
+ * The AOSP layout put the wrapper's free where libui allocates: every allocation of SurfaceFlinger failed ("Could not mmap",
+ * "couldn't create ashmem") and the first free called the empty slot +0x48 (SIGSEGV pc 0). */
+typedef int (*alloc_fn)(struct alloc_device *d, int w, int h, int format, int usage, const void **handle, int *stride);
+typedef int (*free_fn)(struct alloc_device *d, const void *handle);
+#ifdef FREE_AT_48
+#define REAL_ALLOC(r) (*(alloc_fn *)((char *)(r) + 0x44))
+#define REAL_FREE(r) (*(free_fn *)((char *)(r) + 0x48))
+#define FIRST_FWD 1     /* the slots after free: dump's place is free's here */
+#else
+#define REAL_ALLOC(r) ((r)->alloc)
+#define REAL_FREE(r) ((r)->free)
+#define FIRST_FWD 0
+#endif
 static int alloc_any(struct alloc_device *r, int w, int h, int format, int usage, const void **handle, int *stride) {
     int unused = 0;
     if (format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED) format = HAL_PIXEL_FORMAT_RGBA_8888;
     if (format == HAL_PIXEL_FORMAT_BLOB) {      /* w bytes */
         if (w <= 0 || h != 1) return -22;
-        int e = r->alloc(r, (int)((w + 3 + EXTRA) / 4), 1, HAL_PIXEL_FORMAT_RGBA_8888, usage, handle, &unused);
+        int e = REAL_ALLOC(r)(r, (int)((w + 3 + EXTRA) / 4), 1, HAL_PIXEL_FORMAT_RGBA_8888, usage, handle, &unused);
         if (e == 0) *stride = w;
         return e;
     }
     if (format == HAL_PIXEL_FORMAT_YCBCR_420_888 || format == HAL_PIXEL_FORMAT_YCRCB_420_SP) {
         if (w <= 0 || h <= 0 || w > 8192 || h > 8192) return -22;
         long size = (long)w * h + 2L * ((w + 1) / 2) * ((h + 1) / 2) + (long)sizeof(struct yuv_note) + EXTRA;
-        int e = r->alloc(r, (int)((size + 3) / 4), 1, HAL_PIXEL_FORMAT_RGBA_8888, usage, handle, &unused);
+        int e = REAL_ALLOC(r)(r, (int)((size + 3) / 4), 1, HAL_PIXEL_FORMAT_RGBA_8888, usage, handle, &unused);
         if (e) return e;
         struct yuv_note *n = note_of(*handle);
         if (n) { n->magic = YUV_NOTE; n->w = w; n->h = h; n->pad = 0; }
@@ -246,16 +261,16 @@ static int alloc_any(struct alloc_device *r, int w, int h, int format, int usage
     if (format >= 1 && format <= 5 && !(usage & 0x1000 /* HW_FB: the framebuffer's own pages */) && w > 0 && h > 0) {
         /* an RGB buffer: rows are added for the note the hwcomposer reads the buffer's shape from (note.h) */
         long bpr = ((long)w * (format == 4 ? 2 : format == 3 ? 3 : 4) + 3) & ~3L;
-        int e = r->alloc(r, w, h + (int)(((EXTRA ? EXTRA : (long)sizeof(struct rgb_note)) + bpr - 1) / bpr), format, usage, handle, stride);
+        int e = REAL_ALLOC(r)(r, w, h + (int)(((EXTRA ? EXTRA : (long)sizeof(struct rgb_note)) + bpr - 1) / bpr), format, usage, handle, stride);
         struct rgb_note *n = e ? 0 : rgb_note_at(*handle);
         if (n) { n->magic = RGB_NOTE; n->w = w; n->h = h; n->stride = *stride; n->format = format; }
         return e;
     }
-    if (format != HAL_PIXEL_FORMAT_YV12) return r->alloc(r, w, h, format, usage, handle, stride);
+    if (format != HAL_PIXEL_FORMAT_YV12) return REAL_ALLOC(r)(r, w, h, format, usage, handle, stride);
     if (w <= 0 || h <= 0 || w > 8192 || h > 8192) return -22;
     int ys = (w + 15) & ~15, cs = (ys / 2 + 15) & ~15;
     long size = (long)ys * h + 2L * cs * ((h + 1) / 2) + (long)sizeof(struct yuv_note) + EXTRA;
-    int e = r->alloc(r, (int)((size + 3) / 4), 1, HAL_PIXEL_FORMAT_RGBA_8888, usage, handle, &unused);
+    int e = REAL_ALLOC(r)(r, (int)((size + 3) / 4), 1, HAL_PIXEL_FORMAT_RGBA_8888, usage, handle, &unused);
     if (e) return e;
     /* (the note lets lock_ycbcr find the planes: CPU readers of a camera's YV12 previews lock it that way) */
     struct yuv_note *n = note_of(*handle);
@@ -293,13 +308,26 @@ static int d_alloc(struct alloc_device *d, int w, int h, int format, int usage, 
     return alloc_any(r, w, h, format, usage, handle, stride);
 #endif
 }
-static int d_free(struct alloc_device *d, const void *handle) { struct alloc_device *r = ((struct wrap_device *)d)->real; return r->free(r, handle); }
+static int d_free(struct alloc_device *d, const void *handle) { struct alloc_device *r = ((struct wrap_device *)d)->real; return REAL_FREE(r)(r, handle); }
 static int d_close(struct hw_device *d) {
     struct alloc_device *r = ((struct wrap_device *)d)->real;
     int e = r->common.close ? r->common.close(&r->common) : 0;
     free(d);
     return e;
 }
+
+/* The slots after free (dump, reserved_proc) as the real device has them, called with the real device. Samsung's 4.4 libui (Galaxy S3
+ * Neo, GT-I9300I) frees buffers through +0x48, a slot its own gralloc fills: with the slot left 0 here SurfaceFlinger died at
+ * pc 0 in libui on the first buffer freed. Whatever the real module put in those slots is reached the same way through the wrapper. */
+typedef long (*slot_fn)(struct alloc_device *d, long a, long b, long c);
+static long fwd_slot(struct alloc_device *d, int i, long a, long b, long c) {
+    struct alloc_device *r = ((struct wrap_device *)d)->real;
+    slot_fn f = (slot_fn)((void **)&r->dump)[i];
+    return f ? f(r, a, b, c) : -22;
+}
+#define FWD(i) static long fwd_##i(struct alloc_device *d, long a, long b, long c) { return fwd_slot(d, i, a, b, c); }
+FWD(0) FWD(1) FWD(2) FWD(3) FWD(4) FWD(5) FWD(6) FWD(7)
+static slot_fn const k_fwd[8] = { fwd_0, fwd_1, fwd_2, fwd_3, fwd_4, fwd_5, fwd_6, fwd_7 };
 
 static int w_open(const struct hw_module *m, const char *id, struct hw_device **out) {
     if (!real) return -22;
@@ -316,7 +344,17 @@ static int w_open(const struct hw_module *m, const char *id, struct hw_device **
     wd->dev.common.close = d_close;
     wd->dev.alloc = d_alloc;
     wd->dev.free = d_free;
-    wd->dev.dump = 0;
+#ifdef FREE_AT_48
+    /* (the extended allocation's last argument is not carried: the buffer is made as a plain one, with the note) */
+    *(void **)((char *)&wd->dev + 0x40) = (void *)d_alloc;
+    *(void **)((char *)&wd->dev + 0x44) = (void *)d_alloc;
+    *(void **)((char *)&wd->dev + 0x48) = (void *)d_free;
+#endif
+    /* (8 slots: dump and reserved_proc[7]; under FREE_AT_48 from the one after free) */
+    for (int i = FIRST_FWD; i < 8; i++) {
+        void **slot = (void **)&wd->dev.dump + i;
+        *slot = *slot ? (void *)k_fwd[i] : 0;
+    }
     *out = &wd->dev.common;
     return 0;
 }

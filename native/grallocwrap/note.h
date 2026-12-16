@@ -86,7 +86,14 @@ static inline uint64_t sec_base(const int *w) {
 static inline int note_handle_read_raw(const void *handle, struct rgb_note_handle *out) {
     const struct rgb_note_handle *p = handle;
     if (!p || p->version != 12 || p->num_fds != 1) return 0;
-    if (p->num_ints >= 6 && p->num_ints <= 16 && p->magic == 0x3141592) { *out = *p; return 1; }
+    if (p->num_ints >= 6 && p->num_ints <= 16 && p->magic == 0x3141592) {
+        *out = *p;
+        /* 4.4's handle has a 32-bit base followed by the pid where 5.0 and later have a 64-bit base: read as 64 bits, the pid
+         * landed in the upper half ("handle says 6da3419c3000", the lock gave 0x419c3000) and every note was refused. A
+         * 32-bit process has no address above 4 GB, so the upper half is dropped there. */
+        if (sizeof(void *) == 4) out->base &= 0xffffffffu;
+        return 1;
+    }
     const int *w = handle;
     if (p->num_ints != SEC_NOTE_INTS || w[SEC_W_MAGIC] != 0x3141592 || w[4] != -1 || w[5] != -1) return 0;
     out->version = 12; out->num_fds = 1; out->num_ints = 8;

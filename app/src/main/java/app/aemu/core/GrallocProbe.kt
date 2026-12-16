@@ -148,6 +148,22 @@ object GrallocProbe {
     }
 
     /**
+     * Added for OneAEmu (2026-12-16): [libuiFreeSlot] read from GraphicBufferAllocator::free itself, found by its exported name. The
+     * pattern there needs the two set-up instructions right before the load; Samsung's 5.1.1 libui (Galaxy A5 2016) has an
+     * `add r5, pc` between them and the load, so it answered null. Here the first `ldr r3,[r0,#slot]; blx r3` of the function counts.
+     */
+    fun libuiFreeSlotBySymbol(libui: ByteArray): Int? {
+        val name = "_ZN7android22GraphicBufferAllocator4freeEPK13native_handle"
+        val at = runCatching { ElfPatch.symbolsIn(libui, setOf(name))?.get(name) }.getOrNull() ?: return null
+        val start = (at and 1L.inv()).toInt()
+        if (start <= 0 || start + 0x80 > libui.size) return null
+        fun h(o: Int) = (libui[o].toInt() and 0xff) or ((libui[o + 1].toInt() and 0xff) shl 8)
+        for (p in start until start + 0x7c step 2)
+            if (h(p + 2) == 0x4798 && (h(p) and 0xf83f) == 0x6803) return when (((h(p) shr 6) and 0x1f) * 4) { 0x44 -> 0x44; 0x48 -> 0x48; else -> null }
+        return null
+    }
+
+    /**
      * Added for AEmulator Plus (2026-11-26): does this libui take the length of its framebuffer FIFO from the gralloc's fb0 device
      * (framebuffer_device_t.numFramebuffers, +0x68)? HTC's Gingerbread libui does and logs it, "FramebufferNativeWindow: mNumBuffers = %d";
      * AOSP's 2.3 libui has a constant there and no such message. The vendor's own gralloc fills the field in, the engine's (AOSP layout)

@@ -5870,6 +5870,46 @@ class TreeFixer(
 
     // Engine assets for THIS firmware's architecture (see EngineAssets.forArch): ARM reads engines/<set>/<file> as before, an
     // x86 firmware reads engines/<set>-x86/<file> and finds nothing where that build has not been added yet
+    /**
+     * Added for OneAEmu (2026-12-16): zero-copy window buffers on the 32-bit engine. The gralloc in place (the firmware's AOSP-layout
+     * one, or the engine's) moves to system/lib/libgralloc_aosp.so and native/grallocwrap's wrapper (AEMU_META) goes in front of it:
+     * every buffer gets the bridge's note (an id and a write count), so an app's frame stays on the phone's GPU and SurfaceFlinger
+     * binds it there, instead of each frame being read back into guest memory and uploaded again (8 MB each way at 1080x1920).
+     */
+    private fun wrapKkGralloc() = runCatching {
+        val g = File(root, "system/lib/hw/gralloc.default.so")
+        val real = File(root, KK_REAL_GRALLOC)
+        if (!g.isFile || isLink(g)) return@runCatching
+        // which alloc_device_t slots this firmware's libui calls: free at +0x44 (AOSP) or +0x48 (Samsung 4.4: alloc at +0x44,
+        // an extended alloc at +0x40); a libui that cannot be read keeps its gralloc unwrapped
+        val libui = runCatching { File(root, "system/lib/libui.so").readBytes() }.getOrNull()
+        val slot = libui?.let { GrallocProbe.libuiFreeSlot(it) ?: GrallocProbe.libuiFreeSlotBySymbol(it) }
+        val asset = when (slot) {
+            0x44 -> KK_META_GRALLOC
+            0x48 -> KK_META_GRALLOC_48
+            else -> { log("gralloc: note wrapper not installed (libui's alloc_device_t layout not recognised)"); return@runCatching }
+        }
+        val wrapper = eaOpen(asset).use { it.readBytes() }
+        if (g.length() == wrapper.size.toLong() && g.readBytes().contentEquals(wrapper)) return@runCatching
+        g.copyTo(real, overwrite = true)
+        real.setReadable(true, false); real.setExecutable(true, false)
+        g.outputStream().use { it.write(wrapper) }
+        g.setReadable(true, false); g.setExecutable(true, false)
+        log("gralloc: note wrapper${if (asset == KK_META_GRALLOC_48) " (free at +0x48)" else ""} in front of the ${real.length()}-byte gralloc (window buffers stay on the phone's GPU)")
+    }.onFailure { log("gralloc: note wrapper not installed: ${it.message}") }
+
+    /** wrapKkGralloc undone: the wrapped gralloc back in hw/, so the checks of this start see it (they run before the wrapper goes back) */
+    private fun unwrapKkGralloc() = runCatching {
+        val g = File(root, "system/lib/hw/gralloc.default.so")
+        val real = File(root, KK_REAL_GRALLOC)
+        if (!real.isFile || !g.isFile || isLink(g)) return@runCatching
+        // (the wrapper names the module it loads; also an older build of it)
+        if (!String(g.readBytes(), Charsets.ISO_8859_1).contains("libgralloc_aosp.so")) return@runCatching
+        g.delete()
+        if (!real.renameTo(g)) real.copyTo(g, overwrite = true)
+        g.setReadable(true, false); g.setExecutable(true, false)
+    }
+
     private fun eaOpen(path: String) = EngineAssets.open(ctx, EngineAssets.forArch(ctx, path, img.arch))
     private fun eaSize(path: String) = EngineAssets.size(ctx, EngineAssets.forArch(ctx, path, img.arch))
 
@@ -5922,6 +5962,8 @@ class TreeFixer(
             val g = File(root, "system/lib/hw/gralloc.default.so")
             g.delete(); parkedGralloc.renameTo(g)
         }
+        // The bridge's note wrapper (wrapKkGralloc) is taken off first, so every check below reads the gralloc it sits in front of
+        unwrapKkGralloc()
         // gralloc.default, который выделяет память через ION (MediaTek и др.), без ядра не работает:
         // устройство выделения получается пустым и SurfaceFlinger падает — ставим gralloc движка
         val romGralloc = File(root, "system/lib/hw/gralloc.default.so")
@@ -6198,6 +6240,7 @@ class TreeFixer(
         }
         if (skippedForArch > 0)
             log("${img.arch.id}: $skippedForArch engine helper files have no ${img.arch.id} build yet (assets/engines/*${img.arch.assetSuffix}); the guest runs without them")
+        if (engine == Engine.KK && img.arch == GuestArch.ARM && gpuOn && img.api in KK_META_GRALLOC_APIS) wrapKkGralloc()
         // Replicate camera.default.so into vendor/lib/hw and 64-bit libraries for modern cameraserver and apps
         val cam32 = File(root, "system/lib/hw/camera.default.so")
         val vcam32 = File(root, "vendor/lib/hw/camera.default.so")
@@ -10536,6 +10579,11 @@ val db = settingsDb()
     private fun wipe(f: File) = ImageStore.wipe(f)
 
     companion object {
+        /** wrapKkGralloc: the wrapper asset, where the wrapped gralloc goes, and the releases it was checked on (4.4 - 6.0) */
+        private const val KK_META_GRALLOC = "engines/kk/gralloc.meta.so"
+        private const val KK_META_GRALLOC_48 = "engines/kk/gralloc.meta48.so"
+        private const val KK_REAL_GRALLOC = "system/lib/libgralloc_aosp.so"
+        private val KK_META_GRALLOC_APIS = 19..23
         /** the real folder behind a guest "oat" link, see shelterOat */
         private const val OAT_HIDDEN = ".aemu-odex"
         /** suffix of the copies in system/.aemu-oat */
