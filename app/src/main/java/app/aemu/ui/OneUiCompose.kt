@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -177,32 +178,61 @@ fun SeslFullScreen(title: String, onBack: () -> Unit, content: @Composable Colum
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         val scroll = androidx.compose.foundation.rememberScrollState()
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val headerPx = with(density) { 200.dp.toPx() }
+        // like SESL's expanded app bar: the big title, then the bar with Back below it; once both have scrolled
+        // away, a pinned bar with Back and the small title takes their place
+        val headerPx = with(density) { 256.dp.toPx() }
+        val onBg = MaterialTheme.colorScheme.onBackground
+        val back = androidx.compose.ui.res.painterResource(androidx.appcompat.R.drawable.sesl_ic_ab_back_light)
+        @Composable
+        fun BackButton() = androidx.compose.material3.IconButton(onClick = onBack) {
+            androidx.compose.material3.Icon(back, stringResource(R.string.back), Modifier.size(24.dp), tint = onBg)
+        }
         androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().navigationBarsPadding()
-                .padding(horizontal = 10.dp)) {
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(256.dp).padding(top = 56.dp),
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().navigationBarsPadding()) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(200.dp),
                     contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Text(title, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground,
+                    Text(title, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, color = onBg,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp)
-                            .graphicsLayer { alpha = (1f - scroll.value / headerPx).coerceIn(0f, 1f) })
+                            .graphicsLayer { alpha = (1f - scroll.value / (headerPx * 0.6f)).coerceIn(0f, 1f) })
                 }
-                content()
+                Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { BackButton() }
+                Column(Modifier.padding(horizontal = 10.dp)) { content() }
             }
-            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background.copy(
-                    alpha = (scroll.value / headerPx).coerceIn(0f, 1f)))
-                .statusBarsPadding().height(56.dp).padding(horizontal = 4.dp),
+            val pinned = ((scroll.value - headerPx * 0.8f) / (headerPx * 0.2f)).coerceIn(0f, 1f)
+            if (pinned > 0f) Row(Modifier.fillMaxWidth().graphicsLayer { alpha = pinned }
+                .background(MaterialTheme.colorScheme.background).statusBarsPadding().height(56.dp).padding(horizontal = 4.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                androidx.compose.material3.IconButton(onClick = onBack) {
-                    androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack,
-                        stringResource(R.string.back), tint = MaterialTheme.colorScheme.onBackground)
-                }
-                Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    modifier = Modifier.graphicsLayer { alpha = ((scroll.value - headerPx * 0.7f) / (headerPx * 0.3f)).coerceIn(0f, 1f) })
+                BackButton()
+                Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = onBg,
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         }
+    }
+}
+
+/**
+ * One UI's own pop-up menu (SESL PopupMenu) for a Compose button: while [expanded] it shows [items] (label, action)
+ * under a one-pixel anchor placed by [modifier] (put it at the button's bottom end). Items from [dividerBefore] on are
+ * a second group, set apart by a divider. Each action closes the menu itself; a touch outside calls [onDismiss].
+ */
+@Composable
+fun SeslPopup(expanded: Boolean, onDismiss: () -> Unit, items: List<Pair<String, () -> Unit>>, modifier: Modifier = Modifier, dividerBefore: Int = -1) {
+    var anchor by androidx.compose.runtime.remember { mutableStateOf<android.view.View?>(null) }
+    AndroidView(factory = { android.view.View(it).also { v -> anchor = v } }, modifier = modifier.size(1.dp))
+    val dismiss by rememberUpdatedState(onDismiss)
+    val acts by rememberUpdatedState(items)
+    androidx.compose.runtime.DisposableEffect(expanded, anchor) {
+        val a = anchor
+        if (!expanded || a == null) return@DisposableEffect onDispose {}
+        val p = androidx.appcompat.widget.PopupMenu(a.context, a, android.view.Gravity.END)
+        acts.forEachIndexed { i, (label, _) -> p.menu.add(if (dividerBefore in 0..i) 1 else 0, i, i, label) }
+        androidx.core.view.MenuCompat.setGroupDividerEnabled(p.menu, true)
+        p.setOnMenuItemClickListener { acts[it.itemId].second(); true }
+        p.setOnDismissListener { dismiss() }
+        p.show()
+        onDispose { p.setOnDismissListener(null); p.dismiss() }
     }
 }

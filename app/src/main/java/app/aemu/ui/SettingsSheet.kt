@@ -31,19 +31,19 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
+import app.aemu.ui.sesl.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.DropdownMenuItem
+import app.aemu.ui.sesl.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import app.aemu.ui.sesl.OutlinedTextField
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.material3.Slider
+import app.aemu.ui.sesl.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.KeyboardOptions
@@ -92,6 +92,7 @@ import app.aemu.core.VmPaths
 import app.aemu.core.VmSettings
 import app.aemu.core.VmThemes
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.DragHandle
 import androidx.compose.material.icons.rounded.OpenInFull
@@ -258,7 +259,17 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
                         else stringResource(R.string.vs_resolution_skin_none)
                     fun name(r: ResolutionPreset) = if (r.isHost) hostLabel else if (r.isSkin) skinLabel else r.label
                     Box(Modifier.fillMaxWidth()) {
-                        OutlinedButton(onClick = { presetMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        if (LocalSeslHost.current) {
+                            // One UI spinner: the value and a small arrow over a thin line, like the text fields below
+                            Column(Modifier.fillMaxWidth().clickable { presetMenu = true }.padding(start = 16.dp, end = 8.dp, top = 12.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(current?.let(::name) ?: customLabel, style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f), maxLines = 1)
+                                    Icon(Icons.Rounded.ArrowDropDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                HorizontalDivider(Modifier.padding(top = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+                        } else OutlinedButton(onClick = { presetMenu = true }, modifier = Modifier.fillMaxWidth()) {
                             Text(current?.let(::name) ?: customLabel, modifier = Modifier.weight(1f), maxLines = 1)
                             Text("▾")
                         }

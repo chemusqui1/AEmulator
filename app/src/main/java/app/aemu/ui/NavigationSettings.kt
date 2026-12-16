@@ -2,6 +2,7 @@ package app.aemu.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import app.aemu.ui.sesl.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier

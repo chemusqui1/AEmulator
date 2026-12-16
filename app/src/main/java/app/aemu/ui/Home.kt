@@ -11,6 +11,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,8 +40,8 @@ import androidx.compose.material.icons.rounded.List
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import app.aemu.ui.sesl.DropdownMenu
+import app.aemu.ui.sesl.DropdownMenuItem
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -147,7 +149,15 @@ fun MachineCard(
                 modifier = Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 14.dp, end = 48.dp))
             Box(Modifier.align(Alignment.TopEnd)) {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.menu), tint = Color.White) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (LocalSeslHost.current) SeslPopup(menu, { menu = false }, buildList {
+                    add(stringResource(R.string.settings) to { menu = false; onSettings() })
+                    add(stringResource(R.string.rename) to { menu = false; onRename() })
+                    add(stringResource(R.string.new_machine) to { menu = false; onNewMachine() })
+                    if (onMoveToFolder != null) add(stringResource(R.string.folder_move) to { menu = false; onMoveToFolder() })
+                    add(stringResource(R.string.reset_data) to { menu = false; onReset() })
+                    add(stringResource(R.string.delete) to { menu = false; onDelete() })
+                }, Modifier.align(Alignment.BottomEnd), dividerBefore = if (onMoveToFolder != null) 4 else 3)
+                else DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, leadingIcon = { Icon(Icons.Rounded.Tune, null) },
                         onClick = { menu = false; onSettings() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.rename)) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) },
@@ -234,6 +244,7 @@ fun LibrarySheet(
         val t = Thread { files = app.aemu.core.FirmwareFolder.list() }.apply { start() }
         onDispose { t.interrupt() }
     }
+    if (LocalSeslHost.current) return SeslLibraryPage(firmwares, files, onDismiss, onImportFile, onImportFolder, onNewMachine)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -429,6 +440,64 @@ fun LibrarySheet(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+
+/** [LibrarySheet] as a One UI page: big title, then the import row, the firmwares and the folder's files in cards. */
+@Composable
+private fun SeslLibraryPage(
+    firmwares: List<GuestImage>,
+    files: List<java.io.File>,
+    onDismiss: () -> Unit,
+    onImportFile: () -> Unit,
+    onImportFolder: (java.io.File) -> Unit,
+    onNewMachine: (GuestImage) -> Unit,
+) {
+    val sub = MaterialTheme.colorScheme.onSurfaceVariant
+    @Composable
+    fun Row2(title: String, summary: String?, onClick: (() -> Unit)?, leading: @Composable (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            leading?.invoke()
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium, color = sub)
+            }
+            trailing?.invoke()
+        }
+    }
+    @Composable
+    fun Divider() = HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    SeslFullScreen(stringResource(R.string.vmos_add_title), onBack = onDismiss) {
+        Text(stringResource(R.string.add_container_sub), style = MaterialTheme.typography.bodyMedium, color = sub,
+            modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 14.dp))
+        SeslGroup(null) {
+            Row2(stringResource(R.string.add_import), stringResource(R.string.add_import_sub), onImportFile,
+                leading = { Icon(Icons.Rounded.FileOpen, null, tint = MaterialTheme.colorScheme.primary) })
+        }
+        SeslGroup(stringResource(R.string.vmos_tab_roms)) {
+            if (firmwares.isEmpty()) Row2(stringResource(R.string.lib_empty), null, null)
+            firmwares.forEachIndexed { i, fw ->
+                if (i > 0) Divider()
+                Row2(fw.name, "${fw.displayVersion} · ${fw.skin}", { onNewMachine(fw) },
+                    leading = {
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(skinColors(fw))),
+                            contentAlignment = Alignment.Center) {
+                            Text(fw.release.substringBefore(' ').split('.').take(2).joinToString("."), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                    },
+                    trailing = { TextButton(onClick = { onNewMachine(fw) }) { Text(stringResource(R.string.container_create)) } })
+            }
+        }
+        if (files.isNotEmpty()) SeslGroup(stringResource(R.string.fw_folder_title)) {
+            files.take(12).forEachIndexed { i, f ->
+                if (i > 0) Divider()
+                Row2(f.name, "${f.length() / 1_048_576} MB", null,
+                    trailing = { TextButton(onClick = { onImportFolder(f) }) { Text(stringResource(R.string.fw_folder_import)) } })
             }
         }
     }

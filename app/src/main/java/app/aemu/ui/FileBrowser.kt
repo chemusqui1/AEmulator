@@ -62,7 +62,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import app.aemu.ui.sesl.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -394,7 +394,9 @@ internal fun FileBrowserDialog(
                 val dir = current
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = { if (dir != null) go(up(dir)) else onDismiss() }) {
-                        if (dir != null) Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.fb_up))
+                        if (dir != null && sesl) Icon(androidx.compose.ui.res.painterResource(androidx.appcompat.R.drawable.sesl_ic_ab_back_light),
+                            stringResource(R.string.fb_up), Modifier.size(24.dp))
+                        else if (dir != null) Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.fb_up))
                         else Icon(Icons.Rounded.Close, stringResource(R.string.cancel))
                     }
                     Column(Modifier.weight(1f)) {

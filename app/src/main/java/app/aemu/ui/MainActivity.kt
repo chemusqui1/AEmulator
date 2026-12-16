@@ -75,7 +75,7 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import app.aemu.ui.sesl.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -180,6 +180,18 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
     }
 
     override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean = when (item.itemId) {
+        R.id.menu_add -> {
+            // One UI: "+" in the app bar opens a pop-up menu under it, in place of a floating button
+            val acts = shell.addActions
+            if (acts.isEmpty()) shell.onAdd() else {
+                val anchor = findViewById<android.view.View>(R.id.menu_add) ?: findViewById(R.id.library_content)
+                androidx.appcompat.widget.PopupMenu(this, anchor).apply {
+                    acts.forEachIndexed { i, (label, _) -> menu.add(0, i, i, label) }
+                    setOnMenuItemClickListener { acts[it.itemId].second(); true }
+                }.show()
+            }
+            true
+        }
         R.id.menu_catalog -> { startActivity(Intent(this, RomCatalogActivity::class.java)); true }
         R.id.menu_help -> { shell.help = true; true }
         R.id.menu_settings -> { startActivity(Intent(this, AppSettingsActivity::class.java)); true }
@@ -238,6 +250,9 @@ class LibraryShell {
     val helpState = mutableStateOf(false)
     var help by helpState
     var fab by mutableStateOf<(@Composable () -> Unit)?>(null)
+    /** What the app bar's "+" offers (label, action); empty: "+" runs [onAdd] instead. */
+    var addActions: List<Pair<String, () -> Unit>> = emptyList()
+    var onAdd: () -> Unit = {}
 }
 
 /** The library with the tab bar above it (the bar is only there while a machine is open). */
@@ -362,8 +377,20 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
                 expanded = images.isEmpty() || !scroll.state.collapsedFraction.let { it > 0.5f },
             )
     }
-    // in the One UI shell the list scrolls under a View app bar, so the button lives in its own layer above both
-    if (shell != null) SideEffect { shell.fab = fab }
+    // in the One UI shell there is no floating button: the app bar's "+" offers the same actions
+    if (shell != null) {
+        val actions = if (newHome) listOf(
+            stringResource(R.string.add_import) to { pick.launch(arrayOf("*/*")) },
+            stringResource(R.string.catalog_title) to { ctx.startActivity(Intent(ctx, RomCatalogActivity::class.java)) },
+            stringResource(R.string.lib_title) to { library = true },
+            stringResource(R.string.folder_new) to { openNewFolder() },
+        ) else emptyList()
+        SideEffect {
+            shell.fab = null
+            shell.addActions = actions
+            shell.onAdd = { if (images.isEmpty()) pick.launch(arrayOf("*/*")) else addMenu = true }
+        }
+    }
 
     Scaffold(
         modifier = if (shell == null) Modifier.nestedScroll(scroll.nestedScrollConnection) else Modifier,

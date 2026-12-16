@@ -82,8 +82,8 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
+import app.aemu.ui.sesl.OutlinedTextField
+import app.aemu.ui.sesl.Slider
 import androidx.compose.material3.Switch
 import android.view.ViewParent
 import android.view.Window
@@ -169,8 +169,8 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import app.aemu.ui.sesl.DropdownMenu
+import app.aemu.ui.sesl.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon

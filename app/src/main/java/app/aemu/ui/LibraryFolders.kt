@@ -24,14 +24,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import app.aemu.ui.sesl.DropdownMenu
+import app.aemu.ui.sesl.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import app.aemu.ui.sesl.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -92,9 +92,13 @@ internal fun FolderHeader(
                 stringResource(if (folder.open) R.string.folder_close else R.string.folder_open),
                 tint = colors.onSecondaryContainer, modifier = Modifier.rotate(arrow),
             )
-            Column {
+            androidx.compose.foundation.layout.Box {
                 IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.menu), tint = colors.onSecondaryContainer) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (LocalSeslHost.current) SeslPopup(menu, { menu = false }, listOf(
+                    stringResource(R.string.folder_rename) to { menu = false; onRename() },
+                    stringResource(R.string.folder_delete) to { menu = false; onDelete() },
+                ), Modifier.align(Alignment.BottomEnd))
+                else DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.folder_rename)) }, leadingIcon = { Icon(Icons.Rounded.Edit, null) },
                         onClick = { menu = false; onRename() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.folder_delete)) }, leadingIcon = { Icon(Icons.Rounded.Delete, null) },

@@ -2,10 +2,11 @@
 <!-- Added for OneAEmu on 2026-12-16: the library's One UI toolbar -->
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
+    <!-- One UI: at most two icons; the rest in the overflow menu -->
+    <item android:id="@+id/menu_add" android:title="@string/add_firmware"
+        android:icon="@drawable/ic_oui_add" app:showAsAction="always" />
     <item android:id="@+id/menu_catalog" android:title="@string/catalog_title"
         android:icon="@drawable/ic_oui_list" app:showAsAction="always" />
-    <item android:id="@+id/menu_help" android:title="@string/help"
-        android:icon="@drawable/ic_oui_info_outline" app:showAsAction="always" />
-    <item android:id="@+id/menu_settings" android:title="@string/settings"
-        android:icon="@drawable/ic_oui_settings_outline" app:showAsAction="always" />
+    <item android:id="@+id/menu_help" android:title="@string/help" app:showAsAction="never" />
+    <item android:id="@+id/menu_settings" android:title="@string/settings" app:showAsAction="never" />
 </menu>

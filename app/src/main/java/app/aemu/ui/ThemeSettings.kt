@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -49,9 +50,9 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import app.aemu.ui.sesl.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Slider
+import app.aemu.ui.sesl.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -233,7 +234,10 @@ internal fun ThemeSheet(onDismiss: () -> Unit, vmChoice: VmSkinChoice? = null) {
                     // starts from the theme in use; always saved to the custom list
                     editing = VmThemes.detach(ctx, inUse, ctx.getString(R.string.th_new_name))
                 }) { Text(stringResource(R.string.th_new)) }
-                OutlinedButton(onClick = { importLauncher.launch() }) { Text(stringResource(R.string.th_import)) }
+                if (sesl) Button(onClick = { importLauncher.launch() }, colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.onSurface,
+                )) { Text(stringResource(R.string.th_import)) }
+                else OutlinedButton(onClick = { importLauncher.launch() }) { Text(stringResource(R.string.th_import)) }
             }
             Text(stringResource(R.string.th_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 24.dp))

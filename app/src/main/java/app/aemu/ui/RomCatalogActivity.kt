@@ -68,7 +68,8 @@ class RomCatalogActivity : androidx.appcompat.app.AppCompatActivity() {
         findViewById<androidx.compose.ui.platform.ComposeView>(R.id.catalog_content).setContent {
             androidx.compose.runtime.CompositionLocalProvider(LocalSeslHost provides true) { AemuTheme { CatalogScreen(::finish, shell) } }
         }
-        lifecycleScope.launch { snapshotFlow { shell.title }.collect { toolbar.setTitle(it) } }
+        // a new page (section, list) opens with the big title, as One UI does
+        lifecycleScope.launch { snapshotFlow { shell.title }.collect { toolbar.setTitle(it); toolbar.setExpanded(true, true) } }
         lifecycleScope.launch { snapshotFlow { shell.canSubmit to shell.loading }.collect { invalidateOptionsMenu() } }
     }
 
@@ -300,7 +301,7 @@ private fun CatalogScreen(onBack: () -> Unit, shell: CatalogShell? = null) {
                                         if (entry.comment.isNotEmpty()) Text(entry.comment, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     }
                                 },
-                                trailingContent = { Icon(Icons.Rounded.ChevronRight, null) })
+                                trailingContent = { if (shell == null) Icon(Icons.Rounded.ChevronRight, null) })
                         }
                     }
                 } else if (sub != null) {
@@ -332,7 +333,7 @@ private fun CatalogScreen(onBack: () -> Unit, shell: CatalogShell? = null) {
                                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                                     headlineContent = { Text(entry.name, style = MaterialTheme.typography.titleMedium) },
                                     supportingContent = { Text(pluralStringResource(R.plurals.catalog_rom_count, entry.roms.size, entry.roms.size)) },
-                                    trailingContent = { Icon(Icons.Rounded.ChevronRight, null) })
+                                    trailingContent = { if (shell == null) Icon(Icons.Rounded.ChevronRight, null) })
                             }
                         }
                     }
