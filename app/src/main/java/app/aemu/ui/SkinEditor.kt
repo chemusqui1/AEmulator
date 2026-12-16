@@ -346,6 +346,14 @@ private fun SkinHelpDialog(onDismiss: () -> Unit) {
     )
     var page by remember { mutableIntStateOf(0) }
     val last = page == pages.lastIndex
+    if (LocalSeslHost.current) return androidx.compose.runtime.key(page) {
+        SeslDialog(title = stringResource(pages[page].first),
+            message = stringResource(pages[page].second) + "\n\n" + stringResource(R.string.sk_help_page, page + 1, pages.size),
+            positive = stringResource(if (last) R.string.sk_help_done else R.string.sk_help_next),
+            negative = stringResource(if (page == 0) R.string.sk_help_skip else R.string.sk_keys_back),
+            onPositive = { if (last) onDismiss() else page++ },
+            onNegative = { if (page == 0) onDismiss() else page-- }, onDismiss = onDismiss)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(pages[page].first)) },
@@ -689,6 +697,18 @@ private fun ResolutionDialog(width: Int, height: Int, density: Int, name: String
 private fun AddKeyDialog(canMode: Boolean, navKeys: Boolean, onDismiss: () -> Unit, onPick: (SkinAction) -> Unit) {
     var group by remember { mutableStateOf<PadGroup?>(null) }
     val g = group
+    if (g == null && LocalSeslHost.current) {
+        // One UI: the first step is a plain list; a keyboard / keypad / gamepad group goes on to its key grid below
+        val rows = buildList<Pair<String, () -> Unit>> {
+            if (navKeys) for (b in SKIN_KEYS) add(stringResource(b.labelRes()) to { onPick(SkinAction.Nav(b)) })
+            for (grp in PadGroup.entries) add(stringResource(padGroupLabel(grp)) to { group = grp })
+            add(stringResource(R.string.sk_key_spen) to { onPick(SkinAction.SPen) })
+            add(stringResource(R.string.sk_key_spen_button) to { onPick(SkinAction.SPenButton) })
+            if (canMode) add(stringResource(R.string.sk_key_mode) to { onPick(SkinAction.Mode) })
+        }
+        return SeslDialog(title = stringResource(R.string.sk_add_key), items = rows.map { it.first },
+            negative = stringResource(R.string.cancel), onItem = { rows[it].second() }, onDismiss = onDismiss)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (g == null) R.string.sk_add_key else padGroupLabel(g))) },
