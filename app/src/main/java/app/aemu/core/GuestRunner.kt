@@ -45,6 +45,11 @@ class GuestRunner(
         arch == GuestArch.ARM && GrallocProbe.fbCountWanted(runCatching { File(paths.root, "system/lib/libui.so").readBytes() }.getOrNull(), img.api)
     }
 
+    // Added for OneAEmu (2026-12-17): Qualcomm's ICS libui calls fb0's lockBuffer slot unchecked (see GrallocProbe.libuiFbLockSlot)
+    private val fbLockSlot: Int? by lazy {
+        if (arch != GuestArch.ARM) null else runCatching { GrallocProbe.libuiFbLockSlot(File(paths.root, "system/lib/libui.so").readBytes()) }.getOrNull()
+    }
+
     val engine: Engine get() = img.engine
     /** instruction set of the guest's programs: picks the translator, the preload set and whether DHD_NO_SMC may be sent */
     val arch: GuestArch get() = img.arch
@@ -294,6 +299,8 @@ class GuestRunner(
         SdCardSpoof.config(s)?.let { e.putAll(SdCardSpoof.env(it, img)) }
         // Added for AEmulator Plus (2026-11-26): the fb0 buffer count libui expects from the gralloc (libaemushim's hw_get_module sets it when the gralloc left it 0)
         if (fbCountFromGralloc) e["AEMU_FB_BUFFERS"] = GrallocProbe.FB_BUFFERS.toString()
+        // Added for OneAEmu (2026-12-17): libaemushim puts an empty lockBuffer in that fb0 slot when the gralloc left it 0
+        fbLockSlot?.let { e["AEMU_FB_LOCK_SLOT"] = it.toString() }
         // Added for AEmulator Plus (2026-11-19): libaemushim answers /proc/cpuinfo from the cpuinfo of the chip the VM reports,
         // which TreeFixer.cpuinfoAlias put in the tree (only for a chosen chip: the host's own keeps the real file)
         if (File(paths.root, "data/.cpuinf").isFile) e["AEMU_CPUINFO"] = "/data/.cpuinf"

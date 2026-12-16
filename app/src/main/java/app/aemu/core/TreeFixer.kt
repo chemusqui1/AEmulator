@@ -6050,6 +6050,10 @@ class TreeFixer(
         // which the AOSP-layout gralloc never fills in: libaemushim's hw_get_module puts GrallocProbe.FB_BUFFERS there (GuestRunner sets AEMU_FB_BUFFERS)
         if (img.arch == GuestArch.ARM && GrallocProbe.fbCountWanted(runCatching { File(root, "system/lib/libui.so").readBytes() }.getOrNull(), img.api))
             log("gralloc: this libui may take its framebuffer count from fb0 (mNumBuffers; always assumed for API ${GrallocProbe.FB_COUNT_API}), libaemushim supplies ${GrallocProbe.FB_BUFFERS} when the gralloc leaves it 0")
+        // Added for OneAEmu (2026-12-17): Qualcomm ICS libui calls fb0's lockBuffer (CAF extension) without a NULL check
+        if (img.arch == GuestArch.ARM) runCatching { GrallocProbe.libuiFbLockSlot(File(root, "system/lib/libui.so").readBytes()) }.getOrNull()?.let {
+            log("gralloc: this libui calls fb0's lockBuffer at +0x${it.toString(16)} unchecked, libaemushim supplies an empty one when the gralloc leaves it 0")
+        }
         val x86SinglePageGralloc = singlePageDeadlock && img.arch == GuestArch.X86 && engine == Engine.KK &&
             !GuestPreload.isGlibcFirmware(root) && EngineAssets.exists(ctx, "engines/${Engine.KK.id}${img.arch.assetSuffix}/gralloc.default.so")
         // 2026-11-21: MediaTek Gingerbread (TCT / Alcatel ONE TOUCH 4007D, 2.3.6, mt6575) hangs the way Eclair does: logcat shows

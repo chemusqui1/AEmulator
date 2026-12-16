@@ -776,7 +776,17 @@ EXPORT int statvfs64(const char *path, void *buf) { return storage_hook("statvfs
  * window; a single-page fb0 hands out plain buffers that post() copies, so any count works) for a tree whose libui logs that
  * count, and the "fb0" device of the gralloc module gets it when the module left the field at 0 (a vendor gralloc that sets it
  * keeps its own value). Not set: no hook, hw_get_module goes straight to libhardware.
+ *
+ * Added for OneAEmu (2026-12-17): Qualcomm's Ice Cream Sandwich libui (Galaxy Trend GT-S7560, 4.0.4, msm7627a) has
+ * FramebufferNativeWindow::lockBuffer call fbDev->lockBuffer(fbDev, index), a CAF extension at +0x98 that only the vendor's
+ * gralloc sets, with no NULL check. With the generic gralloc.default.so SurfaceFlinger jumped to address 0 at its first
+ * eglSwapBuffers (GL bridge or software, fb copy or not). The host finds that call (GrallocProbe.libuiFbLockSlot) and sets
+ * AEMU_FB_LOCK_SLOT to the offset; an empty slot there gets a lockBuffer that returns 0 (the buffer is free at once; the CAF
+ * gralloc only waited for the panel there). In the AOSP layout +0x98 is dump(dev, buf, len), so the stand-in also serves as an
+ * empty dump.
  */
+static int fbw_lock_noop(void *dev, int index) { (void)dev; (void)index; return 0; }
+static unsigned g_fbw_lock;
 struct fbw_methods { int (*open)(const void *m, const char *name, void **dev); };
 static int (*g_fbw_open)(const void *, const char *, void **);
 static unsigned g_fbw_count;
@@ -784,7 +794,8 @@ static int fbw_open(const void *m, const char *name, void **dev) {
     int r = g_fbw_open(m, name, dev);
     if (r == 0 && dev && *dev && name && name[0] == 'f' && name[1] == 'b' && name[2] == '0' && !name[3]) {
         unsigned *d = (unsigned *)*dev;                  /* framebuffer_device_t: ..., minSwapInterval +0x60, maxSwapInterval +0x64, reserved[0] +0x68 */
-        if (!d[0x68 / 4]) d[0x68 / 4] = g_fbw_count;
+        if (g_fbw_count && !d[0x68 / 4]) d[0x68 / 4] = g_fbw_count;
+        if (g_fbw_lock && !d[g_fbw_lock / 4]) d[g_fbw_lock / 4] = (unsigned)fbw_lock_noop;
     }
     return r;
 }
@@ -796,11 +807,13 @@ EXPORT int hw_get_module(const char *id, const void **module) {
         void *h = dlopen("libhardware.so", 2 /* RTLD_NOW */);
         real = h ? (int (*)(const char *, const void **))dlsym(h, "hw_get_module") : 0;
         g_fbw_count = (unsigned)env_u64("AEMU_FB_BUFFERS");
+        g_fbw_lock = (unsigned)env_u64("AEMU_FB_LOCK_SLOT");
+        if (g_fbw_lock < 0x94 || g_fbw_lock > 0xbc || (g_fbw_lock & 3)) g_fbw_lock = 0;   /* the procs after post(), decimal in the env */
         init = 1;
     }
     if (!real) return -22;                               /* -EINVAL: no libhardware, nothing to load a module from */
     int r = real(id, module);
-    if (r == 0 && g_fbw_count && id && id[0] == 'g' && id[1] == 'r' && id[2] == 'a' && id[3] == 'l' && id[4] == 'l' && id[5] == 'o' && id[6] == 'c' && !id[7] &&
+    if (r == 0 && (g_fbw_count || g_fbw_lock) && id && id[0] == 'g' && id[1] == 'r' && id[2] == 'a' && id[3] == 'l' && id[4] == 'l' && id[5] == 'o' && id[6] == 'c' && !id[7] &&
         module && *module) {
         /* hw_module_t: tag, version_major / minor, id, name, author, methods (+0x14) */
         struct fbw_methods **mp = (struct fbw_methods **)((char *)*module + 0x14);

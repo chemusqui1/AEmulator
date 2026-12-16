@@ -185,6 +185,33 @@ object GrallocProbe {
     fun fbCountWanted(libui: ByteArray?, api: Int): Boolean =
         (libui != null && libuiTakesFbCount(libui)) || api in FB_COUNT_API
 
+    /**
+     * Added for OneAEmu (2026-12-17): the framebuffer_device_t slot that this libui's FramebufferNativeWindow::lockBuffer calls without a
+     * NULL check, or null. Qualcomm's ICS libui (Galaxy Trend GT-S7560, 4.0.4) does `ldr.w r3,[fbDev,#0x98]; ...; blx r3` (CAF's
+     * lockBuffer extension); AOSP's lockBuffer only waits on its own condition and calls nothing through a register. The generic
+     * gralloc leaves that slot 0 and SurfaceFlinger jumped to address 0 at its first frame: libaemushim fills it (AEMU_FB_LOCK_SLOT).
+     */
+    fun libuiFbLockSlot(libui: ByteArray): Int? {
+        val name = "_ZN7android23FramebufferNativeWindow10lockBufferEP13ANativeWindowP19ANativeWindowBuffer"
+        val at = runCatching { ElfPatch.symbolsIn(libui, setOf(name))?.get(name) }.getOrNull() ?: return null
+        val start = (at and 1L.inv()).toInt()
+        if (start <= 0 || start + 0x60 > libui.size) return null
+        fun h(o: Int) = (libui[o].toInt() and 0xff) or ((libui[o + 1].toInt() and 0xff) shl 8)
+        var p = start
+        while (p < start + 0x5c) {
+            val a = h(p)
+            if ((a and 0xff00) == 0xbd00) return null                                  // pop {..., pc}: end of the function
+            if ((a and 0xfff0) == 0xf8d0) {                                            // ldr.w Rt, [Rn, #imm12]
+                val b = h(p + 2); val rt = b shr 12; val off = b and 0xfff
+                if (off in 0x94..0xbc && off % 4 == 0)
+                    for (q in p + 4 until minOf(p + 16, start + 0x5e) step 2) if (h(q) == (0x4780 or (rt shl 3))) return off   // blx Rt
+                p += 4; continue
+            }
+            p += if ((a and 0xf800) >= 0xe800) 4 else 2
+        }
+        return null
+    }
+
     /** The FIFO length the host asks libaemushim to put in fb0's numFramebuffers (a double-buffered window; see libaemushim's hw_get_module). */
     const val FB_BUFFERS = 2
 
