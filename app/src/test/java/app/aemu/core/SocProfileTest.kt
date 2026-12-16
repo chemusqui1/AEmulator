@@ -50,7 +50,8 @@ class SocProfileTest {
         assertEquals(SocProfiles.presets.size, SocProfiles.presets.map { it.id }.toSet().size)
         for (p in SocProfiles.presets) {
             assertTrue("${p.id} cores", p.cores in 1..SocProfiles.MAX_CORES)
-            assertTrue("${p.id} gpu", p.gpuRenderer.isNotBlank() && p.gpuVendor.isNotBlank())
+            // both GL strings or neither: a chip whose strings are not confirmed leaves them blank and the phone's own are used
+            assertEquals("${p.id} gpu", p.gpuRenderer.isBlank(), p.gpuVendor.isBlank())
             assertTrue("${p.id} id is a valid setting", SocProfiles.valid(p.id))
             if (p.isa == SocIsa.X86) assertNotNull("${p.id} x86 block", p.x86)
             else assertNull("${p.id} is ARM", p.x86)

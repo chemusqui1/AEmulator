@@ -104,12 +104,11 @@ class WifiEmuTest {
         assertFalse(WifiEmu.offered(stored(38, "arm64-v8a")))
         // 32-bit translation off: the firmware stays on the universal engine, which has no service for 8.0+
         assertFalse(WifiEmu.offered(stored(30).let { it.copy(settings = it.settings.copy(translate32 = false)) }))
-        // older firmware keeps the universal engine and its range
-        for (api in listOf(9, 10, 14, 19, 25)) assertTrue("api $api", WifiEmu.offered(stored(api)))
-        for (api in listOf(8, 11, 12, 13)) assertFalse("api $api", WifiEmu.offered(stored(api)))
+        // older firmware keeps the universal engine, which covers every release from 1.0 to 7.1 (Plus, 2026-12-07)
+        for (api in 1..25) assertTrue("api $api", WifiEmu.offered(stored(api)))
     }
     @Test fun propertiesRoundTrip() {
-        val s = VmSettings(wifi = true, wifiSsid = "Мой \"Wi-Fi\" = test", wifiPassword = "pa ss:w0rd#!")
+        val s = VmSettings(wifi = true, wifiSsid = "Мой \"Wi-Fi\" = test", wifiPassword = "pa ss:w0rd#!", wifiSecurity = WifiSecurity.WPA2)
         val p = Properties().apply { load(String(WifiEmu.encode(WifiEmu.properties(s)), Charsets.ISO_8859_1).let(::StringReader)) }
         assertEquals(s.wifiSsid, p.getProperty("ssid"))
         assertEquals("true", p.getProperty("secured"))

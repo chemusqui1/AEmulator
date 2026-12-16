@@ -30,12 +30,16 @@ object Yuv420Converter {
         if (cw == width && ch == height && (left and 1) == 0 && (top and 1) == 0 &&
             planes[0].pixelStride == 1 && planes[1].pixelStride == planes[2].pixelStride && planes[1].pixelStride in 1..2) {
             val y = planes[0]
+            val u = planes[1]; val v = planes[2]
+            // the row copies below do not go through sample(): check the last byte each plane is read at
+            require(y.buffer.position().toLong() + (top + height - 1).toLong() * y.rowStride + left + width <= y.buffer.limit())
+            for (p in listOf(u, v)) require(p.buffer.position().toLong() + (top / 2 + height / 2 - 1).toLong() * p.rowStride +
+                (left / 2 + width / 2 - 1).toLong() * p.pixelStride < p.buffer.limit())
             for (row in 0 until height) {
                 val b = y.buffer.duplicate(); b.position(y.buffer.position() + (top + row) * y.rowStride + left)
                 b.get(out, row * width, width)
             }
             var o = width * height
-            val u = planes[1]; val v = planes[2]
             for (row in 0 until height / 2) {
                 val base = (top / 2 + row)
                 for (col in 0 until width / 2) {

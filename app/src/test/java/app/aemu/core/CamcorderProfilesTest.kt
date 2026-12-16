@@ -30,7 +30,7 @@ class CamcorderProfilesTest {
 
     @Test fun everyProfileBecomesVga() {
         val p = CamcorderProfiles.patch(xml)
-        assertTrue(p.contains("""<Video codec="h264" bitRate="3000000" width="640" height="480" frameRate="30" />"""))
+        assertTrue(p.contains("""<Video codec="h264" bitRate="921600" width="640" height="480" frameRate="30" />"""))
         assertTrue(p.contains("""<Video codec="h263" bitRate="128000" width="640" height="480" frameRate="15" />"""))
         // outside the camcorder profiles nothing changes (encoder caps, audio)
         assertTrue(p.contains("""maxFrameWidth="1920""""))

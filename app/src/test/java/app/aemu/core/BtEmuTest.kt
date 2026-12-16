@@ -559,8 +559,8 @@ class BtEmuTest {
         ga.event(P.EV_BOND_STATE) { it.string() == watch && it.u8() == 12 }; gc.event(P.EV_BOND_STATE) { it.string() == phone && it.u8() == 12 }
 
         assertEquals(P.OK, ga.remove(watch))
-        val s = ga.event(P.EV_BOND_STATE) { it.string() == watch && it.u8() == 10 }; assertEquals(12, s.u8())
-        val r = gc.event(P.EV_BOND_STATE) { it.string() == phone && it.u8() == 10 }; assertEquals(12, r.u8())
+        val s = ga.event(P.EV_BOND_STATE) { it.string() == watch && it.u8() == 10 }; s.string(); s.u8(); assertEquals(12, s.u8())   // the event comes back unread: skip the address and new state
+        val r = gc.event(P.EV_BOND_STATE) { it.string() == phone && it.u8() == 10 }; r.string(); r.u8(); assertEquals(12, r.u8())   // the event comes back unread: skip the address and new state
         assertEquals(0, ga.call(P.OP_BONDED).second.u16()); assertEquals(0, gc.call(P.OP_BONDED).second.u16())
         waitFor("removal confirmed") { a.store.state().pendingUnbond.isEmpty() }
         assertEquals(P.ENOENT, ga.remove(watch)); assertEquals(P.ENOENT, gc.remove(phone))
@@ -595,7 +595,7 @@ class BtEmuTest {
         c = backend(watchStore, t, 1); gc = Guest(c); wireBonds(c, gc)
         assertEquals(1, gc.call(P.OP_BONDED).second.u16())
         watchStore.update { it.copy(peersEnabled = true) }
-        val gone = gc.event(P.EV_BOND_STATE) { it.string() == phone && it.u8() == 10 }; assertEquals(12, gone.u8())
+        val gone = gc.event(P.EV_BOND_STATE) { it.string() == phone && it.u8() == 10 }; gone.string(); gone.u8(); assertEquals(12, gone.u8())   // the event comes back unread: skip the address and new state
         waitFor("watch unbonded") { watchStore.state().bondedPeers.isEmpty() }
         waitFor("phone told") { a.store.state().pendingUnbond.isEmpty() }
         assertEquals(0, ga.call(P.OP_BONDED).second.u16())

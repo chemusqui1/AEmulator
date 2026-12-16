@@ -9,7 +9,7 @@ import java.io.File
 class Lpw39Dex2oatTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun tree(): File = tmp.newFolder("root").also { File(it, "system/bin").mkdirs() }
+    private fun tree(name: String = "root"): File = tmp.newFolder(name).also { File(it, "system/bin").mkdirs() }
 
     @Test fun scriptHasNoCarriageReturnsAndAShebang() {
         val s = Lpw39Dex2oat.script()
@@ -61,7 +61,7 @@ class Lpw39Dex2oatTest {
         assertTrue(File(on, "system/bin/dex2oat").readText(Charsets.ISO_8859_1).contains("addcf=1"))
         assertFalse(Lpw39Dex2oat.install(on))                       // stable on the next boot
 
-        val off = tree()
+        val off = tree("root-old")
         File(off, "system/bin/dex2oat").writeText("an older dex2oat without the option")
         assertTrue(Lpw39Dex2oat.install(off))
         val text = File(off, "system/bin/dex2oat").readText(Charsets.ISO_8859_1)

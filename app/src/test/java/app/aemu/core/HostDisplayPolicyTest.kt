@@ -12,9 +12,10 @@ class HostDisplayPolicyTest {
         assertEquals(0f, HostDisplayPolicy.controlIconRotation(true, false, 1, 0), 0f)
         assertEquals(-90f, HostDisplayPolicy.controlIconRotation(true, false, 0, 1), 0f)
     }
-    @Test fun tabletsCanRotateButPhonesRemainFixed() {
-        assertFalse(HostDisplayPolicy.rotateWindow(0))
-        assertFalse(HostDisplayPolicy.rotateWindow(599))
+    @Test fun everyDeviceFollowsTheHostRotation() {
+        // phones used to stay locked to their natural orientation; now every width rotates
+        assertTrue(HostDisplayPolicy.rotateWindow(0))
+        assertTrue(HostDisplayPolicy.rotateWindow(599))
         assertTrue(HostDisplayPolicy.rotateWindow(600))
         assertTrue(HostDisplayPolicy.rotateWindow(800))
     }

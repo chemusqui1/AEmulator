@@ -21,8 +21,10 @@ class SinglePageGrallocTest {
     private fun swap(d: ByteArray, s: String, with: String): ByteArray {
         require(s.length == with.length)
         val a = s.toByteArray(Charsets.ISO_8859_1); val b = with.toByteArray(Charsets.ISO_8859_1)
-        val at = (0..d.size - a.size).first { i -> a.indices.all { d[i + it] == a[it] } }
-        return d.copyOf().also { b.copyInto(it, at) }
+        // every occurrence: the module may carry the string more than once (two "page flipping not supported" messages)
+        val at = (0..d.size - a.size).filter { i -> a.indices.all { d[i + it] == a[it] } }
+        require(at.isNotEmpty())
+        return d.copyOf().also { out -> for (i in at) b.copyInto(out, i) }
     }
 
     @Test fun pmemModuleUnderTheMutexDeadlocks() {
