@@ -9468,11 +9468,25 @@ class TreeFixer(
         log("framebuffer: ${w}x$h")
     }
 
+    /** Added for OneAEmu (2026-12-16): rows of the ownership table follow the data partition to its new device number after a phone restart (see [OwnersDevRemap]). */
+    private fun remapOwnersDev() = runCatching {
+        val owners = paths.owners
+        if (!owners.isFile || isLink(owners)) return@runCatching
+        val cur = Os.lstat(root.absolutePath).st_dev
+        OwnersDevRemap.remap(owners.readLines(), cur)?.let { rows ->
+            val tmp = File(root, "dhd.owners.tmp")
+            tmp.writeText(rows.joinToString("\n", postfix = "\n"))
+            if (!tmp.renameTo(owners)) { tmp.copyTo(owners, overwrite = true); tmp.delete() }
+            log("owners: rows moved to the data partition's new device number ${OwnersDevRemap.hex(cur)} (the phone restarted)")
+        }
+    }.onFailure { log("owners: device renumbering failed: ${it.message}") }
+
     /**
      * Владельцы файлов приложений в /data/data: ядро телефона не даёт менять uid, поэтому qemu
      * подставляет их по таблице dhd.owners (dev, ino → uid, gid). Берём uid из packages.xml.
      */
     fun seedOwners() {
+        remapOwnersDev()
         // 1.6-2.2: fill in native libraries an installed app is missing (before boot and after an install)
         if (img.api < 9 && !img.arch.foreign) LegacyNativeLibs.restore(root, log)
         val stamp = File(root, "dhd.owners.seeded")
