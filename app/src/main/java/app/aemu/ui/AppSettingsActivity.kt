@@ -80,7 +80,7 @@ class AppSettingsActivity : AppCompatActivity() {
             showNavigationButtonAsBack = true
         }
         findViewById<ComposeView>(R.id.compose_layer).setContent {
-            AemuTheme {
+            androidx.compose.runtime.CompositionLocalProvider(LocalSeslHost provides true) { AemuTheme {
                 dialog?.invoke()
                 UpdateDialog(
                     state = updateState,
@@ -90,7 +90,7 @@ class AppSettingsActivity : AppCompatActivity() {
                     onInstall = { file -> AppUpdateManager.installApk(this, file) },
                     onOpenUrl = ::open,
                 )
-            }
+            } }
         }
         if (savedInstanceState == null) supportFragmentManager.beginTransaction()
             .replace(R.id.settings_container, AppSettingsFragment()).commitNow()

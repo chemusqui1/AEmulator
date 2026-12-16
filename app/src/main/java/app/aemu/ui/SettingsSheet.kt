@@ -26,6 +26,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
@@ -141,7 +145,7 @@ private fun ramText(mb: Int): String =
     else if (mb % 1024 == 0) "${mb / 1024} GB"
     else String.format(java.util.Locale.ROOT, "%.1f GB", mb / 1024.0) + " (" + mb + " MB)"
 
-private enum class SettingsCategory(val titleRes: Int) {
+internal enum class SettingsCategory(val titleRes: Int) {
     ALL(R.string.vs_sec_all),
     SCREEN(R.string.vs_screen),
     EMULATION(R.string.vs_sec_emulation),
@@ -169,7 +173,7 @@ private fun CategoryCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, String) -> Unit) {
+internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, String) -> Unit, embed: VmSettingsEmbed? = null) {
     var s by remember { mutableStateOf(img.settings) }
     var name by remember { mutableStateOf(img.name) }
     var selectedCategory by remember { mutableStateOf(SettingsCategory.ALL) }
@@ -192,6 +196,7 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
     LaunchedEffect(selectedCategory) {
         scrollState.scrollTo(0)
     }
+    if (embed != null) LaunchedEffect(embed.category) { selectedCategory = embed.category }
 
     val wifiOk = !(s.wifi && wifiOffered) || (WifiEmu.cleanSsid(s.wifiSsid, img.api).isNotEmpty() && WifiEmu.mainValid(s) && WifiEmu.extrasValid(s, img.api))
 
@@ -561,7 +566,21 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
         }
     }
 
-    if (isExpanded) {
+    if (embed != null) {
+        // Added for OneAEmu on 2026-12-16: inside the One UI settings screen (VmSettingsActivity) the toolbar holds
+        // Save and the SESL tabs pick the category; each category is a One UI group (title above a rounded card)
+        SideEffect { embed.canSave = !resetting && wifiOk; embed.save = { onSave(s, name) } }
+        val categories = if (selectedCategory == SettingsCategory.ALL) SettingsCategory.entries.filter { it != SettingsCategory.ALL }
+            else listOf(selectedCategory)
+        val interop = androidx.compose.ui.platform.rememberNestedScrollInteropConnection()
+        androidx.compose.runtime.CompositionLocalProvider(LocalInSeslGroup provides true) {
+            Column(Modifier.fillMaxSize().nestedScroll(interop).verticalScroll(scrollState)
+                .padding(start = 10.dp, end = 10.dp, top = 12.dp).navigationBarsPadding().imePadding()) {
+                categories.forEach { c -> SeslGroup(stringResource(c.titleRes)) { RenderCategoryContent(c) } }
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    } else if (isExpanded) {
         Dialog(
             onDismissRequest = { if (!resetting) onDismiss() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -741,6 +760,7 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
 /** Heading of one block of the VM settings (Emulation, Memory, OS behavior, ...). */
 @Composable
 private fun SectionTitle(text: String) {
+    if (LocalInSeslGroup.current) return // the One UI group already shows it above its card
     Text(text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
 }
 
@@ -749,7 +769,8 @@ internal fun Toggle(title: String, sub: String, on: Boolean, set: (Boolean) -> U
     ListItem(
         headlineContent = { Text(title) },
         supportingContent = { Text(sub) },
-        trailingContent = { Switch(checked = on, onCheckedChange = set) },
+        // on a One UI (SESL) screen the switch is SESL's own; elsewhere (the VM's windows) Material's
+        trailingContent = { if (LocalSeslHost.current) SeslSwitch(on, set) else Switch(checked = on, onCheckedChange = set) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         modifier = Modifier.fillMaxWidth(),
     )

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu on 2026-12-16: One UI screen for a machine's settings: SESL tabs for the categories, the
+     settings themselves in Compose (they are many and rich), Save in the toolbar -->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <dev.oneuiproject.oneui.layout.ToolbarLayout
+        android:id="@+id/toolbar_layout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:expanded="false">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical">
+
+            <dev.oneuiproject.oneui.widget.MarginsTabLayout
+                android:id="@+id/tabs"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:seslTabStyle="Sub"
+                app:tabMode="scrollable"
+                app:tabGravity="center" />
+
+            <androidx.compose.ui.platform.ComposeView
+                android:id="@+id/settings_content"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
+        </LinearLayout>
+
+    </dev.oneuiproject.oneui.layout.ToolbarLayout>
+
+</FrameLayout>

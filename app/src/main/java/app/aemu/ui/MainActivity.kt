@@ -163,7 +163,7 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
         // Modified for OneAEmu on 2026-12-16: a One UI (SESL) ToolbarLayout around the library
         setContentView(R.layout.activity_library)
         findViewById<androidx.compose.ui.platform.ComposeView>(R.id.library_content).setContent {
-            AemuTheme { HomeWithTabs(model, shell) }
+            androidx.compose.runtime.CompositionLocalProvider(LocalSeslHost provides true) { AemuTheme { HomeWithTabs(model, shell) } }
         }
         findViewById<androidx.compose.ui.platform.ComposeView>(R.id.library_fab).setContent {
             AemuTheme {
@@ -195,6 +195,7 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (styleOf(applicationContext) != style) { recreate(); return }
+        VmSettingsActivity.Pending.take()?.let { (img, s, name) -> model.updateSettings(img, s, name) }
         model.refresh()
     }
 
@@ -543,7 +544,8 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
         }
     }
 
-    settingsFor?.let { img ->
+    if (shell != null) settingsFor?.let { img -> LaunchedEffect(img) { VmSettingsActivity.start(ctx, img); settingsFor = null } }
+    else settingsFor?.let { img ->
         SettingsSheet(img, onDismiss = { settingsFor = null }, onSave = { s, name -> model.updateSettings(img, s, name); settingsFor = null })
     }
     // an archive with several images of one partition: the import waits here for the pick

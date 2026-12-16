@@ -77,6 +77,12 @@
             android:exported="false"
             android:parentActivityName=".ui.MainActivity" />
 
+        <activity
+            android:name=".ui.VmSettingsActivity"
+            android:theme="@style/Theme.OneAEmu"
+            android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
+
         <activity android:name=".ui.RomCatalogActivity" android:exported="false"
             android:theme="@style/Theme.OneAEmu"
             android:parentActivityName=".ui.MainActivity" />
