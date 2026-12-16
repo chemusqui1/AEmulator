@@ -62,15 +62,13 @@ object Links {
 
 /**
  * The app's settings: a SESL ToolbarLayout around a SESL preference list. The few pieces that are rich Compose
- * screens of their own (VM screen theme, navigation defaults, the update flow) open as Compose dialogs in a layer
- * above the list ([dialog], [updateState]).
+ * screens of their own (VM screen theme, navigation defaults) open as Compose dialogs in a layer above the list
+ * ([dialog]). Version, updates, author, credits and licenses are on the About page ([AboutActivity]).
  */
 class AppSettingsActivity : AppCompatActivity() {
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppPrefs.wrap(base))
 
     internal var dialog by mutableStateOf<(@Composable () -> Unit)?>(null)
-    private var updateState by mutableStateOf<UpdateState>(UpdateState.Idle)
-    private var downloadJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,56 +80,12 @@ class AppSettingsActivity : AppCompatActivity() {
         findViewById<ComposeView>(R.id.compose_layer).setContent {
             androidx.compose.runtime.CompositionLocalProvider(LocalSeslHost provides true) { AemuTheme {
                 dialog?.invoke()
-                UpdateDialog(
-                    state = updateState,
-                    onDismiss = { updateState = UpdateState.Idle },
-                    onStartDownload = ::startDownload,
-                    onCancelDownload = { downloadJob?.cancel(); updateState = UpdateState.Idle },
-                    onInstall = { file -> AppUpdateManager.installApk(this, file) },
-                    onOpenUrl = ::open,
-                )
             } }
         }
         if (savedInstanceState == null) supportFragmentManager.beginTransaction()
             .replace(R.id.settings_container, AppSettingsFragment()).commitNow()
     }
 
-    internal fun open(url: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
-
-    internal fun checkForUpdates() {
-        updateState = UpdateState.Checking
-        lifecycleScope.launch {
-            AppUpdateManager.checkLatestRelease().fold(
-                onSuccess = { rel ->
-                    updateState = when {
-                        rel == null -> UpdateState.UpToDate(BuildConfig.VERSION_NAME, "")
-                        AppUpdateManager.isNewerVersion(rel.versionName, BuildConfig.VERSION_NAME) -> UpdateState.Available(rel)
-                        else -> UpdateState.UpToDate(BuildConfig.VERSION_NAME, rel.tagName)
-                    }
-                },
-                onFailure = { err ->
-                    updateState = UpdateState.Error(err.userMessageOrNull(this@AppSettingsActivity) ?: getString(R.string.update_network_error))
-                },
-            )
-        }
-    }
-
-    private fun startDownload(rel: ReleaseInfo) {
-        updateState = UpdateState.Downloading(rel, 0f, 0L, rel.sizeBytes)
-        downloadJob = lifecycleScope.launch {
-            try {
-                val file = AppUpdateManager.downloadApk(this@AppSettingsActivity, rel) { progress, downloaded, total ->
-                    updateState = UpdateState.Downloading(rel, progress, downloaded, total)
-                }
-                updateState = UpdateState.ReadyToInstall(rel, file)
-                AppUpdateManager.installApk(this@AppSettingsActivity, file)
-            } catch (e: Exception) {
-                if (e !is kotlinx.coroutines.CancellationException) {
-                    updateState = UpdateState.Error(e.userMessageOrNull(this@AppSettingsActivity) ?: getString(R.string.update_download_failed_generic))
-                }
-            }
-        }
-    }
 }
 
 /** Every value on the settings screen lives in [AppPrefs] (and the VM defaults in its VmSettings), not in the preference keys. */
@@ -212,10 +166,9 @@ class AppSettingsFragment : PreferenceFragmentCompat() {
         preferenceManager.preferenceDataStore = AppPrefsStore(ctx) { key -> onChanged(key) }
         setPreferencesFromResource(R.xml.app_settings, rootKey)
 
-        pref("about").summary = getString(R.string.as_version, BuildConfig.VERSION_NAME) + "\n" + getString(R.string.as_about)
         click("catalog") { startActivity(Intent(ctx, RomCatalogActivity::class.java)) }
-        pref("check_updates").summary = getString(R.string.as_check_updates_sub, BuildConfig.VERSION_NAME)
-        click("check_updates") { host.checkForUpdates() }
+        pref("about").summary = getString(R.string.as_version, BuildConfig.VERSION_NAME)
+        click("about") { startActivity(Intent(ctx, AboutActivity::class.java)) }
 
         pref("tablet_navbar_rotation").isVisible =
             app.aemu.core.HostDisplayPolicy.rotateWindow(resources.configuration.smallestScreenWidthDp)
@@ -240,16 +193,6 @@ class AppSettingsFragment : PreferenceFragmentCompat() {
         updateDefaults()
         click("def_navigation") { host.dialog = { NavigationDefaultsDialog(onDismiss = { host.dialog = null }) } }
 
-        click("link_author") { host.open(Links.AUTHOR) }
-        click("link_original") { host.open(Links.ORIGINAL) }
-        click("link_github") { host.open(Links.GITHUB) }
-        pref("link_plus").title = getString(R.string.as_upstream_row, "AEmulator Plus")
-        click("link_plus") { host.open(Links.PLUS) }
-        pref("link_sunset").title = getString(R.string.as_upstream_row, "AEmulator Sunset")
-        click("link_sunset") { host.open(Links.SUNSET) }
-        pref("link_upstream").title = getString(R.string.as_original_row, "AEmulator")
-        click("link_upstream") { host.open(Links.UPSTREAM) }
-        click("legal") { showLegal() }
     }
 
     private fun pref(key: String): Preference = findPreference(key)!!
@@ -282,24 +225,6 @@ class AppSettingsFragment : PreferenceFragmentCompat() {
         pref("def_vulkan").isVisible = AppPrefs.defaults(requireContext()).gpu
     }
 
-    private fun showLegal() {
-        val ctx = requireContext()
-        val notices = listOf("NOTICE.md", "license-audit.md", "LICENSE").joinToString("\n\n") { file ->
-            ctx.assets.open("legal/$file").bufferedReader().use { it.readText() }
-        }
-        val text = android.widget.TextView(ctx).apply {
-            this.text = notices
-            setTextIsSelectable(true)
-            textSize = 12f
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, pad / 2)
-        }
-        AlertDialog.Builder(ctx)
-            .setTitle(R.string.as_license_notices)
-            .setView(android.widget.ScrollView(ctx).apply { addView(text) })
-            .setPositiveButton(R.string.close, null)
-            .show()
-    }
 }
 
 /** The navigation defaults (button bar keys and order, trackball, input methods): the same block as in a VM's settings. */

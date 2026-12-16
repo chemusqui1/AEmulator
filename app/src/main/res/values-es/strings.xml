@@ -960,4 +960,9 @@
     <string name="vs_selinux_permissive_sub">La política SELinux del propio firmware se carga y se consulta, pero nunca se deniega nada; las infracciones solo se registran. Se aplica tras un reinicio completo de la VM.</string>
     <string name="storage_ignore_title">¿Seguro que quieres ignorarlo?</string>
     <string name="storage_ignore_text">Esto podría causar problemas inesperados</string>
+    <!-- OneAEmu 2026-12-16: página Acerca de One UI -->
+    <string name="about_title">Acerca de OneAEmu</string>
+    <string name="about_by">Por %1$s</string>
+    <string name="about_credits">Créditos</string>
+    <string name="about_credits_text">OneAEmu se apoya en el trabajo de otros:</string>
 </resources>

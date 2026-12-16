@@ -78,6 +78,12 @@
             android:parentActivityName=".ui.MainActivity" />
 
         <activity
+            android:name=".ui.AboutActivity"
+            android:theme="@style/Theme.OneAEmu"
+            android:exported="false"
+            android:parentActivityName=".ui.AppSettingsActivity" />
+
+        <activity
             android:name=".ui.VmSettingsActivity"
             android:theme="@style/Theme.OneAEmu"
             android:exported="false"

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu on 2026-12-16: One UI "About" page (oneui-design AppInfoLayout, like Samsung's own apps) -->
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <dev.oneuiproject.oneui.layout.AppInfoLayout
+        android:id="@+id/app_info_layout"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/about_github"
+            android:theme="@style/OneUI.ContainedButtonTheme"
+            style="@style/OneUI.ContainedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/as_github" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/about_credits"
+            android:theme="@style/OneUI.ContainedButtonTheme"
+            style="@style/OneUI.ContainedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/about_credits" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/about_licenses"
+            android:theme="@style/OneUI.ContainedButtonTheme"
+            style="@style/OneUI.ContainedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/as_license_notices" />
+
+    </dev.oneuiproject.oneui.layout.AppInfoLayout>
+
+    <androidx.compose.ui.platform.ComposeView
+        android:id="@+id/compose_layer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+</FrameLayout>

@@ -858,4 +858,9 @@
     <string name="nfc_clear">Clear</string>
     <string name="storage_ignore_title">Are you sure you want to ignore?</string>
     <string name="storage_ignore_text">This might cause unexpected issues</string>
+    <!-- OneAEmu 2026-12-16: One UI About page -->
+    <string name="about_title">About OneAEmu</string>
+    <string name="about_by">By %1$s</string>
+    <string name="about_credits">Credits</string>
+    <string name="about_credits_text">OneAEmu builds on the work of others:</string>
 </resources>

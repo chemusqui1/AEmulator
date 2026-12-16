@@ -3,11 +3,6 @@
 <PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <PreferenceCategory android:key="cat_about">
-        <Preference android:key="about" android:title="@string/app_name" android:icon="@drawable/logo"
-            android:selectable="false" />
-    </PreferenceCategory>
-
     <PreferenceCategory android:key="cat_catalog" android:title="@string/catalog_title">
         <Preference android:key="catalog" android:title="@string/catalog_open" />
     </PreferenceCategory>
@@ -15,7 +10,6 @@
     <PreferenceCategory android:key="cat_updates" android:title="@string/as_updates">
         <SwitchPreferenceCompat android:key="auto_updates" android:title="@string/as_auto_updates"
             android:summary="@string/as_auto_updates_sub" />
-        <Preference android:key="check_updates" android:title="@string/as_check_updates" />
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_appearance" android:title="@string/as_appearance">
@@ -52,13 +46,8 @@
         <SwitchPreferenceCompat android:key="def_led" android:title="@string/as_led" android:summary="@string/as_led_sub" />
     </PreferenceCategory>
 
-    <PreferenceCategory android:key="cat_links" android:title="@string/as_links">
-        <Preference android:key="link_author" android:title="@string/as_author" android:summary="somerandomusername2" />
-        <Preference android:key="link_original" android:title="@string/as_orig" android:summary="t.me/istratiit_ech" />
-        <Preference android:key="link_github" android:title="@string/as_github" android:summary="github.com/chemusqui1/AEmulator" />
-        <Preference android:key="link_plus" android:summary="github.com/somerandomusernam2/AEmulator-Plus" />
-        <Preference android:key="link_sunset" android:summary="github.com/drel4/AEmulator-Sunset" />
-        <Preference android:key="link_upstream" android:summary="github.com/uxazu/AEmulator" />
-        <Preference android:key="legal" android:title="@string/as_license_notices" android:summary="GPL-3.0" />
+    <!-- like Samsung's apps: "About" is the last row, on a page of its own (AboutActivity) -->
+    <PreferenceCategory android:key="cat_about">
+        <Preference android:key="about" android:title="@string/about_title" />
     </PreferenceCategory>
 </PreferenceScreen>
