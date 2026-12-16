@@ -46,8 +46,11 @@ fun SeslGroup(title: String?, content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
         if (title != null) Text(title, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 18.dp, bottom = 8.dp))
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 6.dp, vertical = 8.dp), content = content)
+        // the card is drawn by hand, not by a Surface, so it hands its text colour down itself
+        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                .padding(horizontal = 6.dp, vertical = 8.dp), content = content)
+        }
     }
 }
 
@@ -234,5 +237,26 @@ fun SeslPopup(expanded: Boolean, onDismiss: () -> Unit, items: List<Pair<String,
         p.setOnDismissListener { dismiss() }
         p.show()
         onDispose { p.setOnDismissListener(null); p.dismiss() }
+    }
+}
+
+/** A SESL dialog with a checkbox per item; [onDone] gets the ticks when the positive button is pressed. */
+@Composable
+fun SeslMultiChoiceDialog(title: String, items: List<String>, checked: List<Boolean>, positive: String, negative: String,
+                          onDone: (List<Boolean>) -> Unit, onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val done by rememberUpdatedState(onDone)
+    val dismiss by rememberUpdatedState(onDismiss)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        val ticks = checked.toBooleanArray()
+        val d = androidx.appcompat.app.AlertDialog.Builder(ctx)
+            .setTitle(title)
+            .setMultiChoiceItems(items.toTypedArray(), ticks) { _, i, on -> ticks[i] = on }
+            .setPositiveButton(positive) { _, _ -> done(ticks.toList()) }
+            .setNegativeButton(negative) { _, _ -> dismiss() }
+            .setOnCancelListener { dismiss() }
+            .create()
+        d.show()
+        onDispose { d.setOnCancelListener(null); d.dismiss() }
     }
 }

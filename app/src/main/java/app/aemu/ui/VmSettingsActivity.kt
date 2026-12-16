@@ -40,6 +40,9 @@ class VmSettingsActivity : AppCompatActivity() {
 
         val tabs = findViewById<TabLayout>(R.id.tabs)
         SettingsCategory.entries.forEach { tabs.addTab(tabs.newTab().setText(it.titleRes)) }
+        // the tabs scroll: fade the edges so a cut-off tab reads as "more this way" rather than a clipped label
+        tabs.isHorizontalFadingEdgeEnabled = true
+        tabs.setFadingEdgeLength((40 * resources.displayMetrics.density).toInt())
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) { embed.category = SettingsCategory.entries[tab.position] }
             override fun onTabUnselected(tab: TabLayout.Tab) {}

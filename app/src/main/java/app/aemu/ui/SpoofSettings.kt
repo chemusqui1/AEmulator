@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import app.aemu.ui.sesl.DropdownMenu
 import app.aemu.ui.sesl.DropdownMenuItem
-import androidx.compose.material3.ListItem
+import app.aemu.ui.sesl.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import app.aemu.ui.sesl.OutlinedTextField
@@ -86,19 +86,19 @@ internal fun BatterySpoofSettings(s: VmSettings, set: (VmSettings) -> Unit) {
         },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
     )
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-        SpoofNumberField(stringResource(R.string.vs_battery_capacity), s.batteryMah, 0, "mAh", 1..BatterySpoof.MAH_MAX, Modifier.weight(1f)) {
+    FieldPair({ m ->
+        SpoofNumberField(stringResource(R.string.vs_battery_capacity), s.batteryMah, 0, "mAh", 1..BatterySpoof.MAH_MAX, m) {
             set(s.copy(batteryMah = it ?: 0))
         }
-        Spacer(Modifier.width(8.dp))
-        SpoofNumberField(stringResource(R.string.vs_battery_voltage), s.batteryMv, 0, "mV", BatterySpoof.MV_MIN..BatterySpoof.MV_MAX, Modifier.weight(1f)) {
+    }, { m ->
+        SpoofNumberField(stringResource(R.string.vs_battery_voltage), s.batteryMv, 0, "mV", BatterySpoof.MV_MIN..BatterySpoof.MV_MAX, m) {
             set(s.copy(batteryMv = it ?: 0))
         }
-    }
-    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+    })
+    run {
         // temperature in degrees with one decimal; stored in tenths of a degree
         var temp by remember { mutableStateOf(if (s.batteryTempC10 == BatterySpoof.AUTO_TEMP) "" else "%.1f".format(java.util.Locale.US, s.batteryTempC10 / 10.0)) }
-        OutlinedTextField(
+        FieldPair({ m -> OutlinedTextField(
             value = temp,
             onValueChange = { v ->
                 val clean = v.filter { it.isDigit() || it == '.' || it == '-' }.take(6)
@@ -112,13 +112,12 @@ internal fun BatterySpoofSettings(s: VmSettings, set: (VmSettings) -> Unit) {
             isError = temp.isNotEmpty() && s.batteryTempC10 == BatterySpoof.AUTO_TEMP,
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(8.dp))
-        SpoofNumberField(stringResource(R.string.vs_battery_cycles), s.batteryCycles, -1, "", 0..BatterySpoof.CYCLES_MAX, Modifier.weight(1f)) {
+            modifier = m,
+        ) }, { m ->
+        SpoofNumberField(stringResource(R.string.vs_battery_cycles), s.batteryCycles, -1, "", 0..BatterySpoof.CYCLES_MAX, m) {
             set(s.copy(batteryCycles = it ?: -1))
         }
-    }
+    }) }
     Text(stringResource(R.string.vs_battery_spoof_note), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
 }
 

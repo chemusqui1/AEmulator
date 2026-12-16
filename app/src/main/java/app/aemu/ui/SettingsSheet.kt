@@ -35,7 +35,7 @@ import app.aemu.ui.sesl.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import app.aemu.ui.sesl.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
+import app.aemu.ui.sesl.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -452,38 +452,42 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
                 Text(stringResource(R.string.vs_kernel_build), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 8.dp))
                 Text(stringResource(R.string.vs_kernel_build_sub), style = MaterialTheme.typography.bodySmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                FieldPair({ m ->
                     OutlinedTextField(value = s.kernelBranch, onValueChange = { v -> s = s.copy(kernelBranch = VmSettings.cleanToken(v, VmSettings.TOKEN_MAX)) },
                         label = { Text(stringResource(R.string.vs_kernel_branch), maxLines = 1) }, placeholder = { Text("master") }, singleLine = true,
-                        modifier = Modifier.weight(1f))
+                        modifier = m)
+                }, { m ->
                     OutlinedTextField(value = s.kernelCommit, onValueChange = { v -> s = s.copy(kernelCommit = VmSettings.cleanToken(v, 40)) },
                         label = { Text(stringResource(R.string.vs_kernel_commit), maxLines = 1) }, placeholder = { Text("1a2b3c4d") }, singleLine = true,
-                        modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        modifier = m)
+                })
+                FieldPair({ m ->
                     OutlinedTextField(value = s.kernelUser, onValueChange = { v -> s = s.copy(kernelUser = VmSettings.cleanToken(v, VmSettings.TOKEN_MAX)) },
                         label = { Text(stringResource(R.string.vs_kernel_user), maxLines = 1) }, placeholder = { Text("kleaf") }, singleLine = true,
-                        modifier = Modifier.weight(1f))
+                        modifier = m)
+                }, { m ->
                     OutlinedTextField(value = s.kernelHost, onValueChange = { v -> s = s.copy(kernelHost = VmSettings.cleanToken(v, 64)) },
                         label = { Text(stringResource(R.string.vs_kernel_host), maxLines = 1) }, placeholder = { Text(".build-host") }, singleLine = true,
-                        modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        modifier = m)
+                })
+                FieldPair({ m ->
                     OutlinedTextField(value = s.kernelBuild, onValueChange = { v -> s = s.copy(kernelBuild = v.filter { it in '0'..'9' }.take(6)) },
                         label = { Text(stringResource(R.string.vs_kernel_number), maxLines = 1) }, placeholder = { Text("1") }, singleLine = true,
-                        modifier = Modifier.weight(1f))
+                        modifier = m)
+                }, { m ->
                     OutlinedTextField(value = s.kernelFlags, onValueChange = { v -> s = s.copy(kernelFlags = VmSettings.cleanText(v, 40)) },
                         label = { Text(stringResource(R.string.vs_kernel_flags), maxLines = 1) }, placeholder = { Text("SMP PREEMPT") }, singleLine = true,
-                        modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                        modifier = m)
+                })
+                FieldPair({ m ->
                     OutlinedTextField(value = s.kernelCompiler, onValueChange = { v -> s = s.copy(kernelCompiler = VmSettings.cleanCompiler(v)) },
                         label = { Text(stringResource(R.string.vs_kernel_compiler), maxLines = 1) }, placeholder = { Text("gcc version 4.6") }, singleLine = true,
-                        modifier = Modifier.weight(1f))
+                        modifier = m)
+                }, { m ->
                     OutlinedTextField(value = s.kernelDate, onValueChange = { v -> s = s.copy(kernelDate = VmSettings.cleanText(v, 40)) },
                         label = { Text(stringResource(R.string.vs_kernel_date), maxLines = 1) }, placeholder = { Text(guestKernelDate) }, singleLine = true,
-                        modifier = Modifier.weight(1f))
-                }
+                        modifier = m)
+                })
                 Text(stringResource(R.string.vs_kernel_preview) + " " + VmSettings.procVersion(s, img.api, guestKernelDate, guestRoot).trim(), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
                 StoragePicker(s) { s = it }
                 SdCardPicker(s) { s = it }
@@ -1643,5 +1647,15 @@ private fun OtaSection(img: GuestImage, busy: Boolean, setBusy: (Boolean) -> Uni
                 }
             }) { Text(stringResource(R.string.vs_ota_confirm_ok)) } },
         )
+    }
+}
+
+
+/** Two fields side by side; in the One UI screen one under the other, so long values (compiler, date) are not cut. */
+@Composable
+internal fun FieldPair(first: @Composable (Modifier) -> Unit, second: @Composable (Modifier) -> Unit) {
+    if (LocalSeslHost.current) Column(Modifier.fillMaxWidth()) { first(Modifier.fillMaxWidth()); second(Modifier.fillMaxWidth()) }
+    else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+        first(Modifier.weight(1f)); second(Modifier.weight(1f))
     }
 }

@@ -11,7 +11,9 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,11 +95,24 @@ fun OutlinedTextField(
     shape: Shape? = null,
     colors: TextFieldColors? = null,
 ) {
-    if (LocalSeslHost.current) M3TextField(
-        value, onValueChange, modifier, enabled, readOnly, textStyle, label, placeholder, leadingIcon, trailingIcon,
-        prefix, suffix, supportingText, isError, visualTransformation, keyboardOptions, keyboardActions, singleLine,
-        maxLines, minLines, interactionSource, shape = RectangleShape, colors = colors ?: seslFieldColors(),
-    ) else M3OutlinedTextField(
+    if (LocalSeslHost.current) {
+        // One UI form field: the label always sits above in small grey type (so an empty field never looks filled in
+        // with its own label), then the text over a line, with the hint inside while it is empty
+        val c = MaterialTheme.colorScheme
+        androidx.compose.foundation.layout.Column(modifier) {
+            if (label != null) Box(Modifier.padding(start = 16.dp, end = 8.dp, top = 6.dp)) {
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides if (isError) c.error else c.onSurfaceVariant,
+                    LocalTextStyle provides MaterialTheme.typography.bodyMedium,
+                ) { label() }
+            }
+            M3TextField(
+                value, onValueChange, Modifier.fillMaxWidth(), enabled, readOnly, textStyle, null, placeholder, leadingIcon, trailingIcon,
+                prefix, suffix, supportingText, isError, visualTransformation, keyboardOptions, keyboardActions, singleLine,
+                maxLines, minLines, interactionSource, shape = RectangleShape, colors = colors ?: seslFieldColors(),
+            )
+        }
+    } else M3OutlinedTextField(
         value, onValueChange, modifier, enabled, readOnly, textStyle, label, placeholder, leadingIcon, trailingIcon,
         prefix, suffix, supportingText, isError, visualTransformation, keyboardOptions, keyboardActions, singleLine,
         maxLines, minLines, interactionSource, shape = shape ?: OutlinedTextFieldDefaults.shape,
@@ -182,4 +197,53 @@ fun DropdownMenuItem(
         contentPadding = if (sesl) PaddingValues(horizontal = 24.dp) else contentPadding,
         interactionSource = interactionSource,
     )
+}
+
+
+/**
+ * Material 3's ListItem lets a wide trailing part (a value button) take the whole row and squeeze the title into a
+ * column of single letters. In the One UI screens: title and summary first, the trailing part at most 45% of the row.
+ */
+@Composable
+fun ListItem(
+    headlineContent: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    overlineContent: @Composable (() -> Unit)? = null,
+    supportingContent: @Composable (() -> Unit)? = null,
+    leadingContent: @Composable (() -> Unit)? = null,
+    trailingContent: @Composable (() -> Unit)? = null,
+    colors: androidx.compose.material3.ListItemColors = androidx.compose.material3.ListItemDefaults.colors(),
+    tonalElevation: Dp = androidx.compose.material3.ListItemDefaults.Elevation,
+    shadowElevation: Dp = androidx.compose.material3.ListItemDefaults.Elevation,
+) {
+    if (!LocalSeslHost.current) return androidx.compose.material3.ListItem(headlineContent, modifier, overlineContent,
+        supportingContent, leadingContent, trailingContent, colors, tonalElevation, shadowElevation)
+    val c = MaterialTheme.colorScheme
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(colors.containerColor)) {
+        val maxTrailing = maxWidth * 0.45f
+        androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (leadingContent != null) {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides c.onSurfaceVariant) { leadingContent() }
+                androidx.compose.foundation.layout.Spacer(Modifier.size(16.dp))
+            }
+            androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                if (overlineContent != null) androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides c.onSurfaceVariant,
+                    LocalTextStyle provides MaterialTheme.typography.labelSmall) { overlineContent() }
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides c.onSurface,
+                    LocalTextStyle provides MaterialTheme.typography.bodyLarge) { headlineContent() }
+                if (supportingContent != null) androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.material3.LocalContentColor provides c.onSurfaceVariant,
+                    LocalTextStyle provides MaterialTheme.typography.bodyMedium) { supportingContent() }
+            }
+            if (trailingContent != null) {
+                androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                Box(Modifier.widthIn(max = maxTrailing)) {
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides c.onSurfaceVariant) { trailingContent() }
+                }
+            }
+        }
+    }
 }
