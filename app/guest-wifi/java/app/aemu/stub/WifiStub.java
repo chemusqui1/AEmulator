@@ -162,9 +162,13 @@ public final class WifiStub {
                         if (takeovers++ == 0) Refl.log("service \"wifi\" registered");
                         else if (takeovers <= 3) Refl.log("service \"wifi\" taken back from the framework's own");
                     } else if (forced++ < 3) {
-                        Refl.log("service \"wifi\" registered again; the check said it is ours (" + (seen == null ? "null" : seen.getClass().getName()) + ")");
+                        Refl.log("service \"wifi\" registered again; the check said it is ours (" + (seen == null ? "null" : ((Object) seen).getClass().getName()) + ")");
                     }
                 } catch (Throwable e) {
+                    // Modified for OneAEmu (2026-12-16): the log line above used to call getClass() through the IBinder
+                    // interface; javac 9+ emits that as invokeinterface IBinder.getClass, which Dalvik/ART reject
+                    // (NoSuchMethodError / IncompatibleClassChangeError). Every forced re-registration then counted as a
+                    // refusal, and after five the watcher stopped taking "wifi" back from the framework's own service.
                     // a refused registration must not end the watcher (it also registers the network and publishes the state)
                     if (++refused <= 5) Refl.log("service \"wifi\" refused: " + e);
                 }
