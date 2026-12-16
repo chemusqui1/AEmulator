@@ -10,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -197,9 +198,10 @@ internal fun ThemeSheet(onDismiss: () -> Unit, vmChoice: VmSkinChoice? = null) {
             onDelete = { VmThemes.delete(ctx, t.id); version++ },
         )
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text(stringResource(if (vmChoice != null) R.string.th_vm_title else R.string.th_title), style = MaterialTheme.typography.headlineSmall)
+    val sesl = LocalSeslHost.current
+    val sheetTitle = stringResource(if (vmChoice != null) R.string.th_vm_title else R.string.th_title)
+    @Composable
+    fun ColumnScope.sheetBody() {
             Text(stringResource(if (vmChoice != null) R.string.th_vm_sub else R.string.th_sub), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // the app-wide choice is the default of every machine that has no skin of its own
             if (vmChoice == null) Text(stringResource(R.string.th_default_hint), style = MaterialTheme.typography.bodySmall,
@@ -225,8 +227,8 @@ internal fun ThemeSheet(onDismiss: () -> Unit, vmChoice: VmSkinChoice? = null) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
                 for (t in custom) row(t)
             }
-            HorizontalDivider()
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!sesl) HorizontalDivider()
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, if (sesl) Alignment.CenterHorizontally else Alignment.Start)) {
                 Button(onClick = {
                     // starts from the theme in use; always saved to the custom list
                     editing = VmThemes.detach(ctx, inUse, ctx.getString(R.string.th_new_name))
@@ -235,6 +237,15 @@ internal fun ThemeSheet(onDismiss: () -> Unit, vmChoice: VmSkinChoice? = null) {
             }
             Text(stringResource(R.string.th_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 24.dp))
+    }
+    if (sesl) SeslFullScreen(sheetTitle, onBack = onDismiss) {
+        CompositionLocalProvider(LocalThemeCards provides true) {
+            Column(Modifier.padding(horizontal = 8.dp)) { sheetBody() }
+        }
+    } else ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Text(sheetTitle, style = MaterialTheme.typography.headlineSmall)
+            sheetBody()
         }
     }
     editing?.let { t ->
@@ -261,6 +272,21 @@ private fun DefaultSkinRow(defaultName: String, selected: Boolean, onSelect: () 
 @Composable
 private fun ThemeGroupSection(title: String, count: Int, expanded: Boolean, onToggle: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val arrow by animateFloatAsState(if (expanded) 180f else 0f, label = "themeGroupArrow")
+    if (LocalThemeCards.current) {
+        // One UI: each list is a rounded card, its header the first row
+        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(26.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 8.dp, vertical = 4.dp)) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onToggle)
+                .padding(horizontal = 10.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(count.toString(), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(end = 8.dp))
+                Icon(Icons.Rounded.ExpandMore, stringResource(if (expanded) R.string.th_collapse else R.string.th_expand), Modifier.rotate(arrow))
+            }
+            AnimatedVisibility(expanded) { Column(content = content) }
+        }
+        return
+    }
     HorizontalDivider()
     Row(Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(horizontal = 4.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -271,6 +297,9 @@ private fun ThemeGroupSection(title: String, count: Int, expanded: Boolean, onTo
     // rows are only composed while the list is open, so the skin pictures of a closed list are never loaded
     AnimatedVisibility(expanded) { Column(content = content) }
 }
+
+/** True inside the One UI page: the theme lists are drawn as rounded cards. */
+private val LocalThemeCards = androidx.compose.runtime.compositionLocalOf { false }
 
 /** Key of the "no brand" list in the open-brands set; a real brand can never be this long. */
 private const val OTHER_BRAND_KEY = "\u0000other"

@@ -102,6 +102,13 @@ internal fun PhantomProcessWarning() {
     var show by rememberSaveable { mutableStateOf(warn) }
     if (!show || !warn) return
 
+    if (LocalSeslHost.current) return SeslDialog(title = stringResource(R.string.phantom_title),
+        message = stringResource(R.string.phantom_msg),
+        positive = stringResource(R.string.phantom_open_dev), negative = stringResource(R.string.phantom_ignore),
+        neutral = stringResource(R.string.phantom_never),
+        onPositive = { PhantomProcessPolicy.openDeveloperOptions(ctx); show = false },
+        onNeutral = { AppPrefs.setPhantomWarningDisabled(ctx, true); show = false },
+        onDismiss = { show = false })
     AlertDialog(
         onDismissRequest = { show = false },
         icon = {

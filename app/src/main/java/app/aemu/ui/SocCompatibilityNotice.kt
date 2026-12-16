@@ -24,7 +24,12 @@ internal fun SocCompatibilityNotice() {
         if (!unverified) prefs.edit().putBoolean("soc_notice_checked", true).apply()
     }
     fun close() { prefs.edit().putBoolean("soc_notice_checked", true).apply(); show = false }
-    if (show) AlertDialog(
+    if (show && LocalSeslHost.current) SeslDialog(title = stringResource(R.string.soc_warning_title),
+        message = stringResource(R.string.soc_warning,
+            listOf(chip, hardware).filter { it.isNotBlank() && it != Build.UNKNOWN }.distinct().joinToString(" / ")
+                .ifBlank { ctx.getString(R.string.soc_unknown) }),
+        positive = stringResource(R.string.soc_warning_ok), onPositive = { close() }, onDismiss = ::close)
+    else if (show) AlertDialog(
         onDismissRequest = ::close,
         title = { Text(stringResource(R.string.soc_warning_title)) },
         text = { Text(stringResource(R.string.soc_warning,

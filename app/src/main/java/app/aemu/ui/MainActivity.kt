@@ -859,7 +859,12 @@ private fun StorageAccessCard() {
     var ignored by remember { mutableStateOf(app.aemu.AppPrefs.storageWarningIgnored(ctx)) }
     var confirmIgnore by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     if (granted || ignored) return
-    if (confirmIgnore) {
+    if (confirmIgnore && LocalSeslHost.current) {
+        SeslDialog(title = stringResource(R.string.storage_ignore_title), message = stringResource(R.string.storage_ignore_text),
+            positive = stringResource(R.string.phantom_ignore), negative = stringResource(R.string.cancel),
+            onPositive = { app.aemu.AppPrefs.setStorageWarningIgnored(ctx, true); confirmIgnore = false; ignored = true },
+            onDismiss = { confirmIgnore = false })
+    } else if (confirmIgnore) {
         AlertDialog(
             onDismissRequest = { confirmIgnore = false },
             title = { Text(stringResource(R.string.storage_ignore_title)) },
@@ -916,6 +921,13 @@ private fun EmptyState(onHelp: () -> Unit) {
 @Composable
 private fun PartitionChoiceDialog(prompt: PartitionPrompt, onPick: (Int) -> Unit, onCancel: () -> Unit) {
     var selected by remember(prompt) { mutableStateOf(0) }
+    if (LocalSeslHost.current) return androidx.compose.runtime.key(prompt) {
+        SeslDialog(title = stringResource(R.string.imp_choice_title, prompt.partition),
+            message = stringResource(R.string.imp_choice_text, prompt.partition, prompt.index, prompt.total),
+            items = prompt.options, checkedItem = 0, cancelable = false,
+            positive = stringResource(R.string.imp_choice_ok), negative = stringResource(R.string.imp_choice_cancel),
+            onItem = onPick, onNegative = onCancel, onDismiss = onCancel)
+    }
     AlertDialog(
         // no dismissing by a tap outside or Back: the import is waiting, "Cancel import" is the way out
         onDismissRequest = {},
