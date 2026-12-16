@@ -881,7 +881,7 @@ private fun StorageAccessCard() {
             },
         )
     }
-    Card(modifier = Modifier.padding(bottom = 12.dp), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+    Card(modifier = Modifier.padding(bottom = 12.dp), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = seslCard(MaterialTheme.colorScheme.tertiaryContainer))) {
         Column(Modifier.padding(20.dp)) {
             Text(stringResource(R.string.storage_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
@@ -952,11 +952,16 @@ private fun PartitionChoiceDialog(prompt: PartitionPrompt, onPick: (Int) -> Unit
     )
 }
 
+/** One UI cards are neutral: the library's notice cards use the card color there instead of a tinted container. */
+@Composable
+private fun seslCard(material: androidx.compose.ui.graphics.Color) =
+    if (LocalSeslHost.current) MaterialTheme.colorScheme.surfaceContainer else material
+
 @Composable
 private fun ImportCard(s: ImportState, onCancel: () -> Unit, onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     Card(
-        colors = CardDefaults.cardColors(containerColor = if (s.error != null) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer),
+        colors = CardDefaults.cardColors(containerColor = if (s.error != null) MaterialTheme.colorScheme.errorContainer else seslCard(MaterialTheme.colorScheme.secondaryContainer)),
         shape = MaterialTheme.shapes.large,
     ) {
         Column(Modifier.padding(20.dp)) {
@@ -1061,7 +1066,7 @@ private fun FirmwareFolderCard(onImport: (java.io.File) -> Unit) {
         onDispose { life.lifecycle.removeObserver(obs) }
     }
     if (files.isEmpty()) return
-    Card(modifier = Modifier.padding(bottom = 12.dp), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+    Card(modifier = Modifier.padding(bottom = 12.dp), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = seslCard(MaterialTheme.colorScheme.secondaryContainer))) {
         Column(Modifier.padding(20.dp)) {
             Text(stringResource(R.string.fw_folder_title), style = MaterialTheme.typography.titleMedium)
             Text("aemulator/firmware", style = MaterialTheme.typography.bodySmall)

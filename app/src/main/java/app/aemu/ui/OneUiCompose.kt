@@ -113,8 +113,30 @@ fun SeslDialog(
         var sel = checkedItem
         val b = androidx.appcompat.app.AlertDialog.Builder(ctx)
         if (title != null) b.setTitle(title)
-        if (message != null) b.setMessage(message)
-        if (items != null) {
+        if (message != null && items != null && checkedItem >= 0) {
+            // AlertDialog shows either a message or a list, never both: text and SESL radio buttons in one view
+            val dp = ctx.resources.displayMetrics.density
+            val group = android.widget.RadioGroup(ctx)
+            items.forEachIndexed { i, label ->
+                group.addView(androidx.appcompat.widget.AppCompatRadioButton(ctx).apply {
+                    id = android.view.View.generateViewId(); text = label; textSize = 16f
+                    minHeight = (48 * dp).toInt(); isChecked = i == checkedItem
+                    setOnCheckedChangeListener { _, on -> if (on) { sel = i; if (positive == null) item(i) } }
+                })
+            }
+            val body = android.widget.LinearLayout(ctx).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                setPadding((24 * dp).toInt(), (4 * dp).toInt(), (24 * dp).toInt(), 0)
+                addView(android.widget.TextView(ctx).apply {
+                    text = message; textSize = 15f
+                    setTextColor(com.google.android.material.color.MaterialColors.getColor(ctx, android.R.attr.textColorSecondary, 0xFF848487.toInt()))
+                    setPadding(0, 0, 0, (8 * dp).toInt())
+                })
+                addView(group)
+            }
+            b.setView(android.widget.ScrollView(ctx).apply { addView(body) })
+        } else if (message != null) b.setMessage(message)
+        if (items != null && !(message != null && checkedItem >= 0)) {
             val arr = items.toTypedArray()
             when {
                 checkedItem >= 0 && positive != null -> b.setSingleChoiceItems(arr, checkedItem) { _, i -> sel = i }
