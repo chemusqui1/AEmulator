@@ -43,6 +43,8 @@
 #include "qemu/path.h"
 
 #include <sys/vfs.h>
+#include <sys/sysinfo.h>
+#include <time.h>
 #include <sys/syscall.h>
 #include <sys/socket.h>
 #include <fcntl.h>
@@ -619,6 +621,55 @@ int guest_fs_try_open(const char *path, int flags, int *fd)
             k = snprintf(t, sizeof t, "Linux version %s (android-build@localhost) "
                          "(gcc version 4.8 (GCC) ) %s\n", qemu_uname_release,
                          ver && *ver ? ver : "#1 SMP PREEMPT Mon Jan 1 00:00:00 UTC 2018");
+        }
+        return k > 0 && k < (int)sizeof t ? give_text(t, (size_t)k, fd) : 0;
+    }
+    /*
+     * Added for OneAEmu (2026-12-14): /proc/uptime, /proc/loadavg and /proc/stat. Android 10+ closes them to apps
+     * (EACCES), so the guest read nothing. Samsung's SSRM (TouchWiz 5.1.1, Galaxy A5 2016) splits the first line of
+     * /proc/uptime without a null check, on a timer inside system_server: every minute or two the whole system restarted
+     * ("FATAL EXCEPTION IN SYSTEM PROCESS: SSRM Handler Thread", zygote exits 137). Answered only where the host refuses
+     * them; the numbers come from CLOCK_BOOTTIME and sysinfo(), spread over the guest's cores (GUEST_CPUS, as in 0055).
+     */
+    if ((!strcmp(path, "/proc/uptime") || !strcmp(path, "/proc/loadavg") || !strcmp(path, "/proc/stat")) &&
+        access(path, R_OK) != 0) {
+        char t[4096];
+        struct timespec ts;
+        struct sysinfo si;
+        const char *cs = getenv("GUEST_CPUS");
+        int ncpu = cs && *cs ? atoi(cs) : 4;
+        int k = 0;
+
+        if (ncpu < 1) {
+            ncpu = 1;
+        }
+        if (ncpu > 64) {
+            ncpu = 64;
+        }
+        clock_gettime(CLOCK_BOOTTIME, &ts);
+        if (sysinfo(&si) != 0) {
+            memset(&si, 0, sizeof si);
+        }
+        double up = ts.tv_sec + ts.tv_nsec / 1e9;
+        if (path[6] == 'u') {
+            k = snprintf(t, sizeof t, "%.2f %.2f\n", up, up * ncpu * 0.8);
+        } else if (path[6] == 'l') {
+            k = snprintf(t, sizeof t, "%.2f %.2f %.2f 1/%u %d\n", si.loads[0] / 65536.0, si.loads[1] / 65536.0,
+                         si.loads[2] / 65536.0, si.procs ? si.procs : 1, (int)getpid());
+        } else {
+            /* USER_HZ ticks: a fifth of each core busy (user, system), the rest idle */
+            unsigned long long tick = (unsigned long long)(up * 100);
+            unsigned long long u = tick / 8, sy = tick / 20, id = tick - u - sy;
+
+            k = snprintf(t, sizeof t, "cpu  %llu 0 %llu %llu 0 0 0 0 0 0\n", u * ncpu, sy * ncpu, id * ncpu);
+            for (int i = 0; i < ncpu && k > 0 && k < (int)sizeof t; i++) {
+                k += snprintf(t + k, sizeof t - k, "cpu%d %llu 0 %llu %llu 0 0 0 0 0 0\n", i, u, sy, id);
+            }
+            if (k > 0 && k < (int)sizeof t) {
+                k += snprintf(t + k, sizeof t - k, "intr 0\nctxt 0\nbtime %lld\nprocesses %u\nprocs_running 1\n"
+                              "procs_blocked 0\nsoftirq 0 0 0 0 0 0 0 0 0 0 0\n",
+                              (long long)(time(NULL) - (time_t)up), si.procs ? si.procs : 1);
+            }
         }
         return k > 0 && k < (int)sizeof t ? give_text(t, (size_t)k, fd) : 0;
     }
