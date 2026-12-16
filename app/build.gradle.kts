@@ -3,7 +3,6 @@ import java.security.MessageDigest
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -46,11 +45,38 @@ val packEngines = tasks.register("packEngines") {
         File(o, "engines.idx").writeText(idx.toString())
     }
 }
+// the SESL modules carry the same classes as these official ones
+configurations.all {
+    exclude("androidx.core", "core")
+    exclude("androidx.core", "core-ktx")
+    exclude("androidx.customview", "customview")
+    exclude("androidx.coordinatorlayout", "coordinatorlayout")
+    exclude("androidx.drawerlayout", "drawerlayout")
+    exclude("androidx.viewpager2", "viewpager2")
+    exclude("androidx.viewpager", "viewpager")
+    exclude("androidx.appcompat", "appcompat")
+    exclude("androidx.fragment", "fragment")
+    exclude("androidx.fragment", "fragment-ktx")
+    exclude("androidx.preference", "preference")
+    exclude("androidx.recyclerview", "recyclerview")
+    exclude("androidx.slidingpanelayout", "slidingpanelayout")
+    exclude("androidx.swiperefreshlayout", "swiperefreshlayout")
+    exclude("com.google.android.material", "material")
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
+    }
+}
+
 tasks.named("preBuild") { dependsOn(packEngines) }
 
 android {
     namespace = "app.aemu"
-    compileSdk = 36
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
 
     defaultConfig {
         applicationId = "app.aemu.one" // OneAEmu, 2026-12-13 (was app.aemu.plus): installs next to AEmulator Plus
@@ -100,13 +126,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlin {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-            optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
-            optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
-        }
-    }
     buildFeatures { compose = true; buildConfig = true }
     lint { abortOnError = false; checkReleaseBuilds = false }
 }
@@ -114,7 +133,31 @@ android {
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2025.11.00")
     implementation(bom)
-    implementation("androidx.core:core-ktx:1.17.0")
+    // One UI: SESL8 forks of the Jetpack / Material modules (they replace the official ones, see the excludes below)
+    // and the One UI design library on top of them
+    implementation("sesl.androidx.core:core:1.19.0+1.0.7-sesl8+rev1")
+    implementation("sesl.androidx.core:core-ktx:1.19.0+1.0.0-sesl8+rev0")
+    implementation("sesl.androidx.appcompat:appcompat:1.8.0+1.0.21-sesl8+rev2")
+    implementation("sesl.androidx.fragment:fragment:1.9.0+1.0.5-sesl8+rev1")
+    implementation("sesl.androidx.recyclerview:recyclerview:1.4.0+1.0.12-sesl8+rev3")
+    implementation("sesl.androidx.preference:preference:1.2.1+1.0.0-sesl8+rev1")
+    implementation("sesl.androidx.coordinatorlayout:coordinatorlayout:1.3.0+1.0.0-sesl8+rev0")
+    implementation("sesl.androidx.customview:customview:1.2.0-rc01+1.0.0-sesl8+rev0")
+    implementation("sesl.androidx.drawerlayout:drawerlayout:1.2.0+1.0.0-sesl8+rev0")
+    implementation("sesl.androidx.viewpager2:viewpager2:1.1.0+1.0.0-sesl8+rev0")
+    implementation("sesl.androidx.swiperefreshlayout:swiperefreshlayout:1.2.0-alpha01+1.0.0-sesl8+rev0")
+    implementation("sesl.androidx.slidingpanelayout:slidingpanelayout:1.2.0+1.0.4-sesl8+rev1")
+    implementation("sesl.androidx.indexscroll:indexscroll:1.0.0+1.0.0-sesl8+rev0")
+    implementation("sesl.androidx.picker:picker-basic:1.0.7+1.0.7-sesl8+rev2")
+    implementation("sesl.androidx.picker:picker-color:1.0.2+1.0.3-sesl8+rev0")
+    implementation("sesl.com.google.android.material:material:1.12.0+1.0.32-sesl8+rev3")
+    implementation("io.github.tribalfs:oneui-design:0.9.20+oneui8") {
+        // its QR code scanner needs Google's closed ML Kit (not GPL-compatible) and CameraX; OneAEmu does not use it
+        exclude("com.google.android.gms")
+        exclude("com.google.mlkit")
+        exclude("androidx.camera")
+    }
+    implementation("io.github.oneuiproject:icons:1.1.0")
     implementation("androidx.activity:activity-compose:1.11.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4")
@@ -134,6 +177,25 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test"))
     testImplementation("org.json:json:20240303")   // the emulated Bluetooth store tests read and write JSON on the JVM
+}
+
+// the SESL modules carry the same classes as these official ones
+configurations.all {
+    exclude("androidx.core", "core")
+    exclude("androidx.core", "core-ktx")
+    exclude("androidx.customview", "customview")
+    exclude("androidx.coordinatorlayout", "coordinatorlayout")
+    exclude("androidx.drawerlayout", "drawerlayout")
+    exclude("androidx.viewpager2", "viewpager2")
+    exclude("androidx.viewpager", "viewpager")
+    exclude("androidx.appcompat", "appcompat")
+    exclude("androidx.fragment", "fragment")
+    exclude("androidx.fragment", "fragment-ktx")
+    exclude("androidx.preference", "preference")
+    exclude("androidx.recyclerview", "recyclerview")
+    exclude("androidx.slidingpanelayout", "slidingpanelayout")
+    exclude("androidx.swiperefreshlayout", "swiperefreshlayout")
+    exclude("com.google.android.material", "material")
 }
 
 tasks.named("preBuild") { dependsOn(copyLegalNotices) }
