@@ -1338,6 +1338,14 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
                 overrides["ro.telephony.sim_slots.count"] = slots
             }
         }
+        // Modified for OneAEmu (2026-12-16): Samsung's own rild publishes the card type of each slot as ril.ICC_TYPE / ril.ICC_TYPE2
+        // (0 none, 1 SIM, 2 USIM, 3 RUIM, 4 CSIM), and TouchWiz counts inserted cards from it (MultiSimManager.getInsertedSimNum).
+        // Unset, SystemUI posts the ongoing "No SIM / Insert the SIM card" notification and keeps it although the card loads
+        // (J1 SM-J100H 4.4.4), and the data trackers see icc type 0. The modem reports a USIM application, so 2.
+        if (s.radio && !cdmaPlan.cdma) {
+            overrides["ril.ICC_TYPE"] = if (ril.simPresent) "2" else "0"
+            if (secondaryRil != null) overrides["ril.ICC_TYPE2"] = if (secondaryRil.simPresent) "2" else "0"
+        }
         if (s.radio && ril.modernHal) overrides["ro.telephony.default_network"] = NetworkType.preferredMode(NetworkType.NR_NSA).toString()
         // CDMA off: lteOnCdmaDevice stays 0 even if a guest init script sets it
         props.pinned = props.pinned + CdmaMode.pinnedProps(cdmaPlan, img.api)
