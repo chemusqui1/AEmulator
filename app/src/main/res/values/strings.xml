@@ -696,6 +696,8 @@
     <string name="vs_no_dex2oat_sub">Apps and system code are never compiled in the guest: every dex2oat run fails at once. Warning: this might cause crashes, glitches and other unintended behavior (apps run slower, some firmware cannot boot without compiling). Off by default. Applies at the next full start.</string>
     <string name="vs_art_boot_image">Use ART boot image (Android 14+)</string>
     <string name="vs_art_boot_image_sub">Off: the guest runs without a boot image. Start-up is slower, but nothing of the image can fail. On: the emulator prepares a boot image for this runtime (built once at the next start, which takes a while).</string>
+    <string name="vs_fb_copy">Copy the screen through the framebuffer</string>
+    <string name="vs_fb_copy_sub">Older way of showing the screen: every frame the system composes on the GPU is copied into the guest\'s framebuffer and shown from there. Slower; turn it on only if a ROM shows a black, frozen or wrong screen. Takes effect at the next start.</string>
     <string name="vs_gl_trace">Record GL calls (for bug reports)</string>
     <string name="vs_gl_trace_sub">Keeps the last 16,000 calls of the GPU bridge in memory, with the GL error and state of every draw, and adds them to the log export as gl-trace.txt. Slows rendering a little, so leave it off otherwise. Open the screen that renders wrongly, then export the logs. Takes effect at the next start.</string>
     <string name="vs_no_watchdog">Disable system watchdog (Android 14+)</string>

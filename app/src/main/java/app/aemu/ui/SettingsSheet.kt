@@ -537,6 +537,7 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             if (category == SettingsCategory.ALL || category == SettingsCategory.DEBUG) {
                 SectionTitle(stringResource(R.string.vs_sec_debug))
                 if (s.gpu) Toggle(stringResource(R.string.vs_gl_trace), stringResource(R.string.vs_gl_trace_sub), s.glTrace) { s = s.copy(glTrace = it) }
+                if (s.gpu && img.arch == app.aemu.core.GuestArch.ARM && img.api in 14..22) Toggle(stringResource(R.string.vs_fb_copy), stringResource(R.string.vs_fb_copy_sub), s.fbCopy) { s = s.copy(fbCopy = it) }
                 if (img.api >= 26) Toggle(stringResource(R.string.vs_sf_tombstone), stringResource(R.string.vs_sf_tombstone_sub), s.sfTombstone) { s = s.copy(sfTombstone = it) }
                 val avbSupported = img.api >= AvbState.MIN_API
                 SettingsChoiceRow(

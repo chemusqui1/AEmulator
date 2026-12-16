@@ -246,6 +246,10 @@ data class VmSettings(
     val disableWatchdog: Boolean = false,
     /** Off by default. On: the GPU bridge keeps its last 16k GL calls (with the GL error and state of every draw) in memory; the log export writes them as gl-trace.txt. Takes effect at the next start. */
     val glTrace: Boolean = false,
+    /** Off by default, needs [gpu]. On: a 32-bit ARM guest on the 32-bit engine goes back to reading SurfaceFlinger's frame back into fb0
+     *  instead of having the host renderer show it directly (ro.aemu.gl_fb_direct). For a firmware that shows nothing or the wrong thing
+     *  in the direct mode. Applies at the next start. */
+    val fbCopy: Boolean = false,
     /** Off by default, needs [gpu]. On: 64-bit guests of Android 7.0+ on the 64-bit engine get a Vulkan 1.0 driver that plays on the phone's own Vulkan (see [VulkanBridge]). Applies at the next start. */
     val vulkan: Boolean = false,
     /**
@@ -323,6 +327,7 @@ data class VmSettings(
         .put("thermalPassthrough", thermalPassthrough).put("thermalTemp", thermalTemp ?: JSONObject.NULL)
         .put("disableWatchdog", disableWatchdog)
         .put("glTrace", glTrace)
+        .put("fbCopy", fbCopy)
         .put("vulkan", vulkan)
         .put("skipPermissionWait", skipPermissionWait)
         .put("useArtBootImage", useArtBootImage)
@@ -658,6 +663,7 @@ data class VmSettings(
                 thermalTemp = if (o.has("thermalTemp") && !o.isNull("thermalTemp")) o.optInt("thermalTemp").coerceIn(ThermalSysfs.MIN_MILLI_C, ThermalSysfs.MAX_MILLI_C) else null,
                 disableWatchdog = o.optBoolean("disableWatchdog", d.disableWatchdog),
                 glTrace = o.optBoolean("glTrace", d.glTrace),
+                fbCopy = o.optBoolean("fbCopy", d.fbCopy),
                 vulkan = o.optBoolean("vulkan", d.vulkan),
                 skipPermissionWait = o.optBoolean("skipPermissionWait", d.skipPermissionWait),
                 useArtBootImage = o.optBoolean("useArtBootImage", d.useArtBootImage),
