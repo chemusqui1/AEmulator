@@ -5,6 +5,11 @@
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
+    <!-- Added for OneAEmu on 2026-12-16: the app's own screens (library, settings, catalog) are One UI (SESL) screens.
+         OneUITheme has a values-night twin; AppPrefs.wrap sets the night bit from the app's theme setting. -->
+    <style name="Theme.OneAEmu" parent="OneUITheme">
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
     <style name="Theme.AEmulator.Vm" parent="android:Theme.Material.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>

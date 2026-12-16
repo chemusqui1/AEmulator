@@ -137,6 +137,7 @@
     <string name="m_netdebug">HTTP debugger</string>
     <string name="as_accent">Accent color</string>
     <string name="as_accent_sub">Pick any color to restyle the whole app</string>
+    <string name="as_accent_default_oneui" translatable="false">One UI</string>
     <string name="as_accent_default">Sunset (default)</string>
     <string name="as_accent_pick">Choose color</string>
     <string name="as_accent_reset">Reset</string>

@@ -1,93 +1,52 @@
 /* Modified for AEmulator Sunset through 2026-10-03: host display options, fork links, catalog,
  * experimental unlock and local license/notices.
- * Modified for AEmulator Plus, 2026-10-12: VM screen themes (replace the navigation bar style; merged from Super Plus). GPL-3.0; see NOTICE.md. */
+ * Modified for AEmulator Plus, 2026-10-12: VM screen themes (replace the navigation bar style; merged from Super Plus).
+ * Modified for OneAEmu, 2026-12-16: rebuilt as a One UI (SESL) preference screen. GPL-3.0; see NOTICE.md. */
 package app.aemu.ui
 
-import app.aemu.core.userMessageOrNull
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material.icons.rounded.Translate
-import androidx.compose.material.icons.rounded.List
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
+import androidx.compose.material3.AlertDialog as ComposeAlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import app.aemu.update.AppUpdateManager
-import app.aemu.update.ReleaseInfo
-import app.aemu.update.UpdateState
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.foundation.background
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
+import androidx.preference.DropDownPreference
+import androidx.preference.ListPreference
+import androidx.preference.Preference
+import androidx.preference.PreferenceCategory
+import androidx.preference.PreferenceDataStore
+import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.SwitchPreferenceCompat
 import app.aemu.AppPrefs
 import app.aemu.BuildConfig
 import app.aemu.R
+import app.aemu.core.VmThemes
+import app.aemu.core.userMessageOrNull
+import app.aemu.update.AppUpdateManager
+import app.aemu.update.ReleaseInfo
+import app.aemu.update.UpdateState
+import dev.oneuiproject.oneui.layout.ToolbarLayout
+import dev.oneuiproject.oneui.preference.ColorPickerPreference
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 /** Modified for AEmulator Sunset on 2026-09-30: fork links and attribution.
  * Modified for AEmulator Plus on 2026-10-04: Plus links; Sunset and original credited as upstream.
@@ -101,329 +60,261 @@ object Links {
     const val ORIGINAL = "https://t.me/istratiit_ech"
 }
 
-class AppSettingsActivity : ComponentActivity() {
+/**
+ * The app's settings: a SESL ToolbarLayout around a SESL preference list. The few pieces that are rich Compose
+ * screens of their own (VM screen theme, navigation defaults, the update flow) open as Compose dialogs in a layer
+ * above the list ([dialog], [updateState]).
+ */
+class AppSettingsActivity : AppCompatActivity() {
     override fun attachBaseContext(base: Context) = super.attachBaseContext(AppPrefs.wrap(base))
 
+    internal var dialog by mutableStateOf<(@Composable () -> Unit)?>(null)
+    private var updateState by mutableStateOf<UpdateState>(UpdateState.Idle)
+    private var downloadJob: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { AemuTheme { AppSettings(onBack = ::finish, onRestyle = ::restart) } }
+        setContentView(R.layout.activity_settings)
+        findViewById<ToolbarLayout>(R.id.toolbar_layout).apply {
+            setTitle(getString(R.string.settings))
+            showNavigationButtonAsBack = true
+        }
+        findViewById<ComposeView>(R.id.compose_layer).setContent {
+            AemuTheme {
+                dialog?.invoke()
+                UpdateDialog(
+                    state = updateState,
+                    onDismiss = { updateState = UpdateState.Idle },
+                    onStartDownload = ::startDownload,
+                    onCancelDownload = { downloadJob?.cancel(); updateState = UpdateState.Idle },
+                    onInstall = { file -> AppUpdateManager.installApk(this, file) },
+                    onOpenUrl = ::open,
+                )
+            }
+        }
+        if (savedInstanceState == null) supportFragmentManager.beginTransaction()
+            .replace(R.id.settings_container, AppSettingsFragment()).commitNow()
     }
 
-    /** Язык применяется пересозданием активности для применения нового ContextWrapper с локалью. */
-    private fun restart() {
-        recreate()
-    }
-}
+    internal fun open(url: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
 
-@Composable
-private fun AppSettings(onBack: () -> Unit, onRestyle: () -> Unit) {
-    val ctx = LocalContext.current
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    var langDialog by remember { mutableStateOf(false) }
-    var legalDialog by remember { mutableStateOf(false) }
-    var defaults by remember { mutableStateOf(AppPrefs.defaults(ctx)) }
-    var theme by remember { mutableStateOf(AppPrefs.theme(ctx)) }
-    var dynamic by remember { mutableStateOf(AppPrefs.dynamicColor(ctx)) }
-    var accent by remember { mutableStateOf(AppPrefs.accentColor(ctx)) }
-    var accentDialog by remember { mutableStateOf(false) }
-    var hostUi by remember { mutableStateOf(AppPrefs.hostUiOptions(ctx)) }
-    val scope = rememberCoroutineScope()
-    var autoUpdates by remember { mutableStateOf(AppPrefs.autoCheckUpdates(ctx)) }
-    var library3d by remember { mutableStateOf(AppPrefs.library3d(ctx)) }
-    var builtinBrowser by remember { mutableStateOf(AppPrefs.builtinBrowser(ctx)) }
-    var newHome by remember { mutableStateOf(AppPrefs.newHome(ctx)) }
-    var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
-    var downloadJob by remember { mutableStateOf<Job?>(null) }
-
-    if (accentDialog) {
-        ColorPickerDialog(
-            initial = if (accent == 0) Color(0xFFF4511E) else Color(accent),
-            onDismiss = { accentDialog = false },
-            onReset = { accent = 0; AppPrefs.setAccentColor(ctx, 0); accentDialog = false; onRestyle() },
-            onApply = { c ->
-                val argb = c.toArgb() or 0xFF000000.toInt()
-                accent = argb; AppPrefs.setAccentColor(ctx, argb); accentDialog = false; onRestyle()
-            },
-        )
-    }
-
-    fun checkForUpdates() {
+    internal fun checkForUpdates() {
         updateState = UpdateState.Checking
-        scope.launch {
-            val res = AppUpdateManager.checkLatestRelease()
-            res.fold(
+        lifecycleScope.launch {
+            AppUpdateManager.checkLatestRelease().fold(
                 onSuccess = { rel ->
-                    if (rel != null) {
-                        if (AppUpdateManager.isNewerVersion(rel.versionName, BuildConfig.VERSION_NAME)) {
-                            updateState = UpdateState.Available(rel)
-                        } else {
-                            updateState = UpdateState.UpToDate(BuildConfig.VERSION_NAME, rel.tagName)
-                        }
-                    } else {
-                        updateState = UpdateState.UpToDate(BuildConfig.VERSION_NAME, "")
+                    updateState = when {
+                        rel == null -> UpdateState.UpToDate(BuildConfig.VERSION_NAME, "")
+                        AppUpdateManager.isNewerVersion(rel.versionName, BuildConfig.VERSION_NAME) -> UpdateState.Available(rel)
+                        else -> UpdateState.UpToDate(BuildConfig.VERSION_NAME, rel.tagName)
                     }
                 },
                 onFailure = { err ->
-                    updateState = UpdateState.Error(err.userMessageOrNull(ctx) ?: ctx.getString(R.string.update_network_error))
-                }
+                    updateState = UpdateState.Error(err.userMessageOrNull(this@AppSettingsActivity) ?: getString(R.string.update_network_error))
+                },
             )
         }
     }
 
-    fun startDownload(rel: ReleaseInfo) {
+    private fun startDownload(rel: ReleaseInfo) {
         updateState = UpdateState.Downloading(rel, 0f, 0L, rel.sizeBytes)
-        downloadJob = scope.launch {
+        downloadJob = lifecycleScope.launch {
             try {
-                val file = AppUpdateManager.downloadApk(ctx, rel) { progress, downloaded, total ->
+                val file = AppUpdateManager.downloadApk(this@AppSettingsActivity, rel) { progress, downloaded, total ->
                     updateState = UpdateState.Downloading(rel, progress, downloaded, total)
                 }
                 updateState = UpdateState.ReadyToInstall(rel, file)
-                AppUpdateManager.installApk(ctx, file)
+                AppUpdateManager.installApk(this@AppSettingsActivity, file)
             } catch (e: Exception) {
                 if (e !is kotlinx.coroutines.CancellationException) {
-                    updateState = UpdateState.Error(e.userMessageOrNull(ctx) ?: ctx.getString(R.string.update_download_failed_generic))
+                    updateState = UpdateState.Error(e.userMessageOrNull(this@AppSettingsActivity) ?: getString(R.string.update_download_failed_generic))
                 }
             }
         }
     }
+}
 
-    fun open(url: String) = runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    val langTag = AppPrefs.language(ctx)
-    val langName = AppPrefs.LANGUAGES.firstOrNull { it.first == langTag }?.second?.ifEmpty { null } ?: stringResource(R.string.as_lang_system)
+/** Every value on the settings screen lives in [AppPrefs] (and the VM defaults in its VmSettings), not in the preference keys. */
+private class AppPrefsStore(private val ctx: Context, private val changed: (String) -> Unit) : PreferenceDataStore() {
+    private fun host() = AppPrefs.hostUiOptions(ctx)
+    private fun defs() = AppPrefs.defaults(ctx)
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.settings)) },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.back)) } },
-                scrollBehavior = scroll,
-            )
+    override fun getBoolean(key: String, defValue: Boolean): Boolean = when (key) {
+        "auto_updates" -> AppPrefs.autoCheckUpdates(ctx)
+        "new_home" -> AppPrefs.newHome(ctx)
+        "library_3d" -> AppPrefs.library3d(ctx)
+        "builtin_browser" -> AppPrefs.builtinBrowser(ctx)
+        "tablet_navbar_rotation" -> host().tabletNavbarRotation
+        "cutout_barrier" -> host().cutoutBarrier
+        "dynamic" -> AppPrefs.dynamicColor(ctx)
+        "def_gpu" -> defs().gpu
+        "def_vulkan" -> defs().vulkan
+        "def_jit" -> defs().jit
+        "def_proxy" -> defs().netProxy
+        "def_nav" -> defs().showNavBar
+        "def_awake" -> defs().keepScreenOn
+        "def_led" -> defs().showLed
+        else -> defValue
+    }
+
+    override fun putBoolean(key: String, value: Boolean) {
+        when (key) {
+            "auto_updates" -> AppPrefs.setAutoCheckUpdates(ctx, value)
+            "new_home" -> AppPrefs.setNewHome(ctx, value)
+            "library_3d" -> AppPrefs.setLibrary3d(ctx, value)
+            "builtin_browser" -> AppPrefs.setBuiltinBrowser(ctx, value)
+            "tablet_navbar_rotation" -> AppPrefs.setHostUiOptions(ctx, host().copy(tabletNavbarRotation = value))
+            "cutout_barrier" -> AppPrefs.setHostUiOptions(ctx, host().copy(cutoutBarrier = value))
+            "dynamic" -> AppPrefs.setDynamicColor(ctx, value)
+            "def_gpu" -> AppPrefs.setDefaults(ctx, defs().copy(gpu = value))
+            "def_vulkan" -> AppPrefs.setDefaults(ctx, defs().copy(vulkan = value))
+            "def_jit" -> AppPrefs.setDefaults(ctx, defs().copy(jit = value))
+            "def_proxy" -> AppPrefs.setDefaults(ctx, defs().copy(netProxy = value))
+            "def_nav" -> AppPrefs.setDefaults(ctx, defs().copy(showNavBar = value))
+            "def_awake" -> AppPrefs.setDefaults(ctx, defs().copy(keepScreenOn = value))
+            "def_led" -> AppPrefs.setDefaults(ctx, defs().copy(showLed = value))
+        }
+        changed(key)
+    }
+
+    override fun getString(key: String, defValue: String?): String? = when (key) {
+        "language" -> AppPrefs.language(ctx)
+        "theme" -> AppPrefs.theme(ctx).toString()
+        else -> defValue
+    }
+
+    override fun putString(key: String, value: String?) {
+        when (key) {
+            "language" -> AppPrefs.setLanguage(ctx, value ?: "")
+            "theme" -> AppPrefs.setTheme(ctx, value?.toIntOrNull() ?: AppPrefs.THEME_SYSTEM)
+        }
+        changed(key)
+    }
+
+    override fun getInt(key: String, defValue: Int): Int = when (key) {
+        "accent" -> AppPrefs.accentColor(ctx).takeIf { it != 0 } ?: DEFAULT_ACCENT
+        else -> defValue
+    }
+
+    override fun putInt(key: String, value: Int) {
+        if (key == "accent") AppPrefs.setAccentColor(ctx, value or 0xFF000000.toInt())
+        changed(key)
+    }
+
+    companion object { const val DEFAULT_ACCENT = 0xFF387AFF.toInt() } // SESL's blue
+}
+
+class AppSettingsFragment : PreferenceFragmentCompat() {
+    private val host get() = requireActivity() as AppSettingsActivity
+
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        val ctx = requireContext()
+        preferenceManager.preferenceDataStore = AppPrefsStore(ctx) { key -> onChanged(key) }
+        setPreferencesFromResource(R.xml.app_settings, rootKey)
+
+        pref("about").summary = getString(R.string.as_version, BuildConfig.VERSION_NAME) + "\n" + getString(R.string.as_about)
+        click("catalog") { startActivity(Intent(ctx, RomCatalogActivity::class.java)) }
+        pref("check_updates").summary = getString(R.string.as_check_updates_sub, BuildConfig.VERSION_NAME)
+        click("check_updates") { host.checkForUpdates() }
+
+        pref("tablet_navbar_rotation").isVisible =
+            app.aemu.core.HostDisplayPolicy.rotateWindow(resources.configuration.smallestScreenWidthDp)
+        updateVmThemeSummary()
+        click("vm_theme") { host.dialog = { ThemeSheet(onDismiss = { host.dialog = null; updateVmThemeSummary() }) } }
+
+        findPreference<ListPreference>("language")!!.apply {
+            entries = AppPrefs.LANGUAGES.map { (_, name) -> name.ifEmpty { getString(R.string.as_lang_system) } }.toTypedArray()
+            entryValues = AppPrefs.LANGUAGES.map { it.first }.toTypedArray()
+            value = AppPrefs.language(ctx)
+            summaryProvider = Preference.SummaryProvider<ListPreference> { it.entry }
+        }
+        findPreference<DropDownPreference>("theme")!!.apply {
+            entries = arrayOf(getString(R.string.as_theme_system), getString(R.string.as_theme_light), getString(R.string.as_theme_dark))
+            entryValues = arrayOf("0", "1", "2")
+            value = AppPrefs.theme(ctx).toString()
+            summaryProvider = Preference.SummaryProvider<DropDownPreference> { it.entry }
+        }
+        updateAccent()
+        click("accent_reset") { AppPrefs.setAccentColor(ctx, 0); onChanged("accent") }
+
+        updateDefaults()
+        click("def_navigation") { host.dialog = { NavigationDefaultsDialog(onDismiss = { host.dialog = null }) } }
+
+        click("link_author") { host.open(Links.AUTHOR) }
+        click("link_original") { host.open(Links.ORIGINAL) }
+        click("link_github") { host.open(Links.GITHUB) }
+        pref("link_plus").title = getString(R.string.as_upstream_row, "AEmulator Plus")
+        click("link_plus") { host.open(Links.PLUS) }
+        pref("link_sunset").title = getString(R.string.as_upstream_row, "AEmulator Sunset")
+        click("link_sunset") { host.open(Links.SUNSET) }
+        pref("link_upstream").title = getString(R.string.as_original_row, "AEmulator")
+        click("link_upstream") { host.open(Links.UPSTREAM) }
+        click("legal") { showLegal() }
+    }
+
+    private fun pref(key: String): Preference = findPreference(key)!!
+    private fun click(key: String, action: () -> Unit) {
+        pref(key).setOnPreferenceClickListener { action(); true }
+    }
+
+    private fun onChanged(key: String) {
+        when (key) {
+            // the language, the light / dark theme and the colors are applied by recreating the screen
+            "theme" -> AppPrefs.applyNightMode(requireContext()) // recreates the AppCompat screens itself
+            "language", "accent", "dynamic" -> requireActivity().recreate()
+            "def_gpu" -> updateDefaults()
+        }
+    }
+
+    private fun updateVmThemeSummary() {
+        pref("vm_theme").summary = VmThemes.displayName(requireContext(), VmThemes.selected(requireContext()))
+    }
+
+    private fun updateAccent() {
+        val accent = AppPrefs.accentColor(requireContext())
+        findPreference<ColorPickerPreference>("accent")!!.summary =
+            if (accent == 0) getString(R.string.as_accent_default_oneui) else "#%06X".format(accent and 0xFFFFFF)
+        pref("accent_reset").isVisible = accent != 0
+        pref("dynamic").isVisible = Build.VERSION.SDK_INT >= 31 && accent == 0
+    }
+
+    private fun updateDefaults() {
+        pref("def_vulkan").isVisible = AppPrefs.defaults(requireContext()).gpu
+    }
+
+    private fun showLegal() {
+        val ctx = requireContext()
+        val notices = listOf("NOTICE.md", "license-audit.md", "LICENSE").joinToString("\n\n") { file ->
+            ctx.assets.open("legal/$file").bufferedReader().use { it.readText() }
+        }
+        val text = android.widget.TextView(ctx).apply {
+            this.text = notices
+            setTextIsSelectable(true)
+            textSize = 12f
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            setPadding(pad, pad / 2, pad, pad / 2)
+        }
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.as_license_notices)
+            .setView(android.widget.ScrollView(ctx).apply { addView(text) })
+            .setPositiveButton(R.string.close, null)
+            .show()
+    }
+}
+
+/** The navigation defaults (button bar keys and order, trackball, input methods): the same block as in a VM's settings. */
+@Composable
+private fun NavigationDefaultsDialog(onDismiss: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var defaults by remember { mutableStateOf(AppPrefs.defaults(ctx)) }
+    ComposeAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.nav_buttons)) },
+        text = {
+            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState())) {
+                NavigationSettings(defaults) { s -> defaults = s; AppPrefs.setDefaults(ctx, s) }
+            }
         },
-    ) { pad ->
-        LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding() + 8.dp, bottom = pad.calculateBottomPadding() + 32.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            item { AboutCard() }
-
-            item {
-                Section(stringResource(R.string.catalog_title)) {
-                    Row_(Icons.Rounded.List, stringResource(R.string.catalog_open), "") {
-                        ctx.startActivity(Intent(ctx, RomCatalogActivity::class.java))
-                    }
-                }
-            }
-
-            item {
-                Section(stringResource(R.string.as_updates)) {
-                    Toggle(
-                        stringResource(R.string.as_auto_updates),
-                        stringResource(R.string.as_auto_updates_sub),
-                        autoUpdates
-                    ) {
-                        autoUpdates = it
-                        AppPrefs.setAutoCheckUpdates(ctx, it)
-                    }
-                    Row_(
-                        Icons.Rounded.SystemUpdate,
-                        stringResource(R.string.as_check_updates),
-                        stringResource(R.string.as_check_updates_sub, BuildConfig.VERSION_NAME)
-                    ) {
-                        checkForUpdates()
-                    }
-                }
-            }
-
-            item {
-                Section(stringResource(R.string.as_appearance)) {
-                    Toggle(stringResource(R.string.as_new_home), stringResource(R.string.as_new_home_sub), newHome) {
-                        newHome = it; AppPrefs.setNewHome(ctx, it)
-                    }
-                    Toggle(stringResource(R.string.as_library_3d), stringResource(R.string.as_library_3d_sub), library3d) {
-                        library3d = it; AppPrefs.setLibrary3d(ctx, it)
-                    }
-                    Toggle(stringResource(R.string.as_builtin_browser), stringResource(R.string.as_builtin_browser_sub), builtinBrowser) {
-                        builtinBrowser = it; AppPrefs.setBuiltinBrowser(ctx, it)
-                    }
-                    if (app.aemu.core.HostDisplayPolicy.rotateWindow(ctx.resources.configuration.smallestScreenWidthDp)) {
-                        Toggle(stringResource(R.string.as_tablet_navbar_rotation), stringResource(R.string.as_tablet_navbar_rotation_sub), hostUi.tabletNavbarRotation) {
-                            hostUi = hostUi.copy(tabletNavbarRotation = it); AppPrefs.setHostUiOptions(ctx, hostUi)
-                        }
-                    }
-                    Toggle(stringResource(R.string.as_cutout_barrier), stringResource(R.string.as_cutout_barrier_sub), hostUi.cutoutBarrier) {
-                        hostUi = hostUi.copy(cutoutBarrier = it); AppPrefs.setHostUiOptions(ctx, hostUi)
-                    }
-                    // the navigation bar style is now part of the VM screen theme (Original, Sunset, 2.x-5.x eras, own themes)
-                    VmThemeRow()
-                    Row_(Icons.Rounded.Translate, stringResource(R.string.as_language), langName) { langDialog = true }
-                    Text(stringResource(R.string.as_theme), style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp))
-                    val options = listOf(R.string.as_theme_system, R.string.as_theme_light, R.string.as_theme_dark)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                        options.forEachIndexed { i, res ->
-                            ToggleButton(
-                                checked = theme == i,
-                                onCheckedChange = { if (theme != i) { theme = i; AppPrefs.setTheme(ctx, i) } },
-                                shapes = when (i) {
-                                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                    options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                                },
-                                modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
-                                contentPadding = PaddingValues(horizontal = 8.dp),
-                            ) {
-                                // одна строка: длинные названия («Системная») не переносятся по буквам
-                                Text(stringResource(res), maxLines = 1, softWrap = false,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
-                    }
-                    ListItem(
-                        headlineContent = { Text(stringResource(R.string.as_accent)) },
-                        supportingContent = { Text(if (accent == 0) stringResource(R.string.as_accent_default)
-                            else "#%06X".format(accent and 0xFFFFFF)) },
-                        trailingContent = {
-                            androidx.compose.foundation.layout.Box(Modifier.size(28.dp)
-                                .clip(androidx.compose.foundation.shape.CircleShape)
-                                .background(if (accent == 0) Color(0xFFF4511E) else Color(accent)))
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable { accentDialog = true },
-                    )
-                    if (Build.VERSION.SDK_INT >= 31 && accent == 0) {
-                        Toggle(stringResource(R.string.as_dynamic), stringResource(R.string.as_dynamic_sub), dynamic) {
-                            dynamic = it; AppPrefs.setDynamicColor(ctx, it)
-                        }
-                    }
-                }
-            }
-
-            item {
-                Section(stringResource(R.string.as_defaults), stringResource(R.string.as_defaults_sub)) {
-                    fun set(s: app.aemu.core.VmSettings) { defaults = s; AppPrefs.setDefaults(ctx, s) }
-                    Toggle(stringResource(R.string.vs_gpu), stringResource(R.string.vs_gpu_sub), defaults.gpu) { set(defaults.copy(gpu = it)) }
-                    if (defaults.gpu) Toggle(stringResource(R.string.vs_vulkan), stringResource(R.string.vs_vulkan_sub), defaults.vulkan) { set(defaults.copy(vulkan = it)) }
-                    Toggle(stringResource(R.string.vs_jit), stringResource(R.string.vs_jit_sub), defaults.jit) { set(defaults.copy(jit = it)) }
-                    Toggle(stringResource(R.string.vs_proxy), stringResource(R.string.vs_proxy_sub), defaults.netProxy) { set(defaults.copy(netProxy = it)) }
-                    Toggle(stringResource(R.string.vs_nav), stringResource(R.string.vs_nav_sub), defaults.showNavBar) { set(defaults.copy(showNavBar = it)) }
-                    NavigationSettings(defaults, set = ::set)
-                    Toggle(stringResource(R.string.vs_awake), stringResource(R.string.vs_awake_sub), defaults.keepScreenOn) { set(defaults.copy(keepScreenOn = it)) }
-                    Toggle(stringResource(R.string.as_led), stringResource(R.string.as_led_sub), defaults.showLed) { set(defaults.copy(showLed = it)) }
-                }
-            }
-
-            item {
-                Section(stringResource(R.string.as_links)) {
-                    Row_(Icons.Rounded.Person, stringResource(R.string.as_author), "somerandomusername2") { open(Links.AUTHOR) }
-                    Row_(Icons.Rounded.History, stringResource(R.string.as_orig), "t.me/istratiit_ech") { open(Links.ORIGINAL) }
-                    Row_(Icons.Rounded.Code, stringResource(R.string.as_github), "github.com/chemusqui1/AEmulator") { open(Links.GITHUB) }
-                    Row_(Icons.Rounded.History, stringResource(R.string.as_upstream_row, "AEmulator Plus"), "github.com/somerandomusernam2/AEmulator-Plus") { open(Links.PLUS) }
-                    Row_(Icons.Rounded.History, stringResource(R.string.as_upstream_row, "AEmulator Sunset"), "github.com/drel4/AEmulator-Sunset") { open(Links.SUNSET) }
-                    Row_(Icons.Rounded.History, stringResource(R.string.as_original_row, "AEmulator"), "github.com/uxazu/AEmulator") { open(Links.UPSTREAM) }
-                    Row_(Icons.Rounded.Code, stringResource(R.string.as_license_notices), "GPL-3.0") { legalDialog = true }
-                }
-            }
-        }
-    }
-
-    if (legalDialog) {
-        val notices = remember {
-            listOf("NOTICE.md", "license-audit.md", "LICENSE").joinToString("\n\n") { file ->
-                ctx.assets.open("legal/$file").bufferedReader().use { it.readText() }
-            }
-        }
-        AlertDialog(onDismissRequest = { legalDialog = false },
-            title = { Text(stringResource(R.string.as_license_notices)) },
-            text = {
-                SelectionContainer {
-                    Text(notices, style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()))
-                }
-            },
-            confirmButton = { TextButton(onClick = { legalDialog = false }) { Text(stringResource(R.string.cancel)) } })
-    }
-
-    if (langDialog) {
-        AlertDialog(
-            onDismissRequest = { langDialog = false },
-            icon = { Icon(Icons.Rounded.Language, null) },
-            title = { Text(stringResource(R.string.as_language)) },
-            text = {
-                LazyColumn {
-                    items(AppPrefs.LANGUAGES) { (tag, name) ->
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable {
-                                langDialog = false
-                                if (tag != langTag) { AppPrefs.setLanguage(ctx, tag); onRestyle() }
-                            }.padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = tag == langTag, onClick = null, modifier = Modifier.padding(horizontal = 12.dp))
-                            Text(name.ifEmpty { stringResource(R.string.as_lang_system) }, style = MaterialTheme.typography.bodyLarge)
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton(onClick = { langDialog = false }) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-
-    UpdateDialog(
-        state = updateState,
-        onDismiss = { updateState = UpdateState.Idle },
-        onStartDownload = ::startDownload,
-        onCancelDownload = {
-            downloadJob?.cancel()
-            updateState = UpdateState.Idle
-        },
-        onInstall = { file -> AppUpdateManager.installApk(ctx, file) },
-        onOpenUrl = { url -> open(url) }
-    )
-}
-
-@Composable
-private fun AboutCard() {
-    Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-        Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(R.drawable.logo), null, Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)))
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                SunsetTitle(style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Text(stringResource(R.string.as_version, BuildConfig.VERSION_NAME), style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.as_about), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Section(title: String, subtitle: String? = null, content: @Composable () -> Unit) {
-    Column {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.padding(start = 8.dp, bottom = if (subtitle == null) 8.dp else 0.dp))
-        subtitle?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
-        }
-        Card(shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Column(Modifier.padding(vertical = 8.dp)) { content() }
-        }
-    }
-}
-
-@Composable
-private fun Row_(icon: ImageVector, title: String, sub: String, mono: Boolean = false, onClick: () -> Unit) {
-    val supporting: (@Composable () -> Unit)? =
-        if (sub.isEmpty()) null else ({ Text(sub, fontFamily = if (mono) FontFamily.Monospace else null, maxLines = 2) })
-    ListItem(
-        headlineContent = { Text(title) },
-        supportingContent = supporting,
-        leadingContent = { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) },
-        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )
 }

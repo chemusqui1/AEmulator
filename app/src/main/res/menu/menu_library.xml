@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu on 2026-12-16: the library's One UI toolbar -->
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item android:id="@+id/menu_catalog" android:title="@string/catalog_title"
+        android:icon="@drawable/ic_oui_list" app:showAsAction="always" />
+    <item android:id="@+id/menu_help" android:title="@string/help"
+        android:icon="@drawable/ic_oui_info_outline" app:showAsAction="always" />
+    <item android:id="@+id/menu_settings" android:title="@string/settings"
+        android:icon="@drawable/ic_oui_settings_outline" app:showAsAction="always" />
+</menu>

@@ -142,6 +142,13 @@ object AppPrefs {
     fun theme(ctx: Context): Int = sp(ctx).getInt("theme", THEME_SYSTEM)
     fun setTheme(ctx: Context, v: Int) = sp(ctx).edit().putInt("theme", v).apply()
 
+    /** Added for OneAEmu on 2026-12-16: the SESL (AppCompat) screens take light / dark from AppCompat's night mode. */
+    fun applyNightMode(ctx: Context) = androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(when (theme(ctx)) {
+        THEME_LIGHT -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+        THEME_DARK -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+        else -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+    })
+
     /** Custom accent color (ARGB) chosen with the color picker; 0 = use the built-in Sunset palette. */
     fun accentColor(ctx: Context): Int = sp(ctx).getInt("accent_color", 0)
     fun setAccentColor(ctx: Context, argb: Int) = sp(ctx).edit().putInt("accent_color", argb).apply()

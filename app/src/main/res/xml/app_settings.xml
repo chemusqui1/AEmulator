@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu on 2026-12-16: the app settings as SESL preferences; values come from AppPrefs (AppPrefsStore) -->
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory android:key="cat_about">
+        <Preference android:key="about" android:title="@string/app_name" android:icon="@drawable/logo"
+            android:selectable="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:key="cat_catalog" android:title="@string/catalog_title">
+        <Preference android:key="catalog" android:title="@string/catalog_open" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:key="cat_updates" android:title="@string/as_updates">
+        <SwitchPreferenceCompat android:key="auto_updates" android:title="@string/as_auto_updates"
+            android:summary="@string/as_auto_updates_sub" />
+        <Preference android:key="check_updates" android:title="@string/as_check_updates" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:key="cat_appearance" android:title="@string/as_appearance">
+        <SwitchPreferenceCompat android:key="new_home" android:title="@string/as_new_home"
+            android:summary="@string/as_new_home_sub" />
+        <SwitchPreferenceCompat android:key="library_3d" android:title="@string/as_library_3d"
+            android:summary="@string/as_library_3d_sub" />
+        <SwitchPreferenceCompat android:key="builtin_browser" android:title="@string/as_builtin_browser"
+            android:summary="@string/as_builtin_browser_sub" />
+        <SwitchPreferenceCompat android:key="tablet_navbar_rotation" android:title="@string/as_tablet_navbar_rotation"
+            android:summary="@string/as_tablet_navbar_rotation_sub" />
+        <SwitchPreferenceCompat android:key="cutout_barrier" android:title="@string/as_cutout_barrier"
+            android:summary="@string/as_cutout_barrier_sub" />
+        <Preference android:key="vm_theme" android:title="@string/th_title" />
+        <ListPreference android:key="language" android:title="@string/as_language"
+            android:dialogTitle="@string/as_language" />
+        <DropDownPreference android:key="theme" android:title="@string/as_theme" />
+        <dev.oneuiproject.oneui.preference.ColorPickerPreference android:key="accent"
+            android:title="@string/as_accent" />
+        <Preference android:key="accent_reset" android:title="@string/as_accent_reset" />
+        <SwitchPreferenceCompat android:key="dynamic" android:title="@string/as_dynamic"
+            android:summary="@string/as_dynamic_sub" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:key="cat_defaults" android:title="@string/as_defaults"
+        android:summary="@string/as_defaults_sub">
+        <SwitchPreferenceCompat android:key="def_gpu" android:title="@string/vs_gpu" android:summary="@string/vs_gpu_sub" />
+        <SwitchPreferenceCompat android:key="def_vulkan" android:title="@string/vs_vulkan" android:summary="@string/vs_vulkan_sub" />
+        <SwitchPreferenceCompat android:key="def_jit" android:title="@string/vs_jit" android:summary="@string/vs_jit_sub" />
+        <SwitchPreferenceCompat android:key="def_proxy" android:title="@string/vs_proxy" android:summary="@string/vs_proxy_sub" />
+        <SwitchPreferenceCompat android:key="def_nav" android:title="@string/vs_nav" android:summary="@string/vs_nav_sub" />
+        <Preference android:key="def_navigation" android:title="@string/nav_buttons" />
+        <SwitchPreferenceCompat android:key="def_awake" android:title="@string/vs_awake" android:summary="@string/vs_awake_sub" />
+        <SwitchPreferenceCompat android:key="def_led" android:title="@string/as_led" android:summary="@string/as_led_sub" />
+    </PreferenceCategory>
+
+    <PreferenceCategory android:key="cat_links" android:title="@string/as_links">
+        <Preference android:key="link_author" android:title="@string/as_author" android:summary="somerandomusername2" />
+        <Preference android:key="link_original" android:title="@string/as_orig" android:summary="t.me/istratiit_ech" />
+        <Preference android:key="link_github" android:title="@string/as_github" android:summary="github.com/chemusqui1/AEmulator" />
+        <Preference android:key="link_plus" android:summary="github.com/somerandomusernam2/AEmulator-Plus" />
+        <Preference android:key="link_sunset" android:summary="github.com/drel4/AEmulator-Sunset" />
+        <Preference android:key="link_upstream" android:summary="github.com/uxazu/AEmulator" />
+        <Preference android:key="legal" android:title="@string/as_license_notices" android:summary="GPL-3.0" />
+    </PreferenceCategory>
+</PreferenceScreen>

@@ -77,6 +77,9 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -107,6 +110,7 @@ import app.aemu.update.UpdateState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -132,12 +136,13 @@ const val ACTION_BOOT = "app.aemu.BOOT"
 const val EXTRA_IMPORT = "import"
 const val EXTRA_IMPORT_DELETE = "import_delete"
 
-class MainActivity : ComponentActivity() {
+class MainActivity : androidx.appcompat.app.AppCompatActivity() {
+    private val shell = LibraryShell()
     private val model: LibraryModel by viewModels()
 
     /** Language this activity was created with: a change means its string resources are stale and need context recreation. */
     private var style = ""
-    private fun styleOf(c: Context) = app.aemu.AppPrefs.language(c)
+    private fun styleOf(c: Context) = app.aemu.AppPrefs.language(c) + "/" + app.aemu.AppPrefs.theme(c)
 
     override fun attachBaseContext(base: Context) {
         style = styleOf(base)
@@ -145,7 +150,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         askPermissions()
         handleView(intent)
@@ -156,7 +160,30 @@ class MainActivity : ComponentActivity() {
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
             }
         })
-        setContent { AemuTheme { HomeWithTabs(model) } }
+        // Modified for OneAEmu on 2026-12-16: a One UI (SESL) ToolbarLayout around the library
+        setContentView(R.layout.activity_library)
+        findViewById<androidx.compose.ui.platform.ComposeView>(R.id.library_content).setContent {
+            AemuTheme { HomeWithTabs(model, shell) }
+        }
+        findViewById<androidx.compose.ui.platform.ComposeView>(R.id.library_fab).setContent {
+            AemuTheme {
+                Box(Modifier.fillMaxSize().navigationBarsPadding().padding(16.dp), contentAlignment = Alignment.BottomEnd) {
+                    shell.fab?.invoke()
+                }
+            }
+        }
+    }
+
+    override fun onCreateOptionsMenu(menu: android.view.Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_library, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: android.view.MenuItem): Boolean = when (item.itemId) {
+        R.id.menu_catalog -> { startActivity(Intent(this, RomCatalogActivity::class.java)); true }
+        R.id.menu_help -> { shell.help = true; true }
+        R.id.menu_settings -> { startActivity(Intent(this, AppSettingsActivity::class.java)); true }
+        else -> super.onOptionsItemSelected(item)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -202,20 +229,32 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * What the One UI toolbar around the library hands to it (added for OneAEmu on 2026-12-16): the toolbar's menu lives
+ * in the View world, the dialogs it opens in Compose.
+ */
+class LibraryShell {
+    val helpState = mutableStateOf(false)
+    var help by helpState
+    var fab by mutableStateOf<(@Composable () -> Unit)?>(null)
+}
+
 /** The library with the tab bar above it (the bar is only there while a machine is open). */
 @Composable
-private fun HomeWithTabs(model: LibraryModel) {
+private fun HomeWithTabs(model: LibraryModel, shell: LibraryShell?) {
     val tabs by rememberVmTabs()
     val bar = tabs.isNotEmpty()
-    Column(Modifier.fillMaxSize()) {
-        if (bar) VmTabStrip(tabs = tabs, current = null, topInset = true)
+    // inside the SESL ToolbarLayout the scrolling list has to tell the View app bar to collapse and expand
+    val interop = androidx.compose.ui.platform.rememberNestedScrollInteropConnection()
+    Column(Modifier.fillMaxSize().then(if (shell != null) Modifier.nestedScroll(interop) else Modifier)) {
+        if (bar) VmTabStrip(tabs = tabs, current = null, topInset = shell == null)
         Box(Modifier.weight(1f).fillMaxWidth()
-            .then(if (bar) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) { Library(model) }
+            .then(if (bar && shell == null) Modifier.consumeWindowInsets(WindowInsets.statusBars) else Modifier)) { Library(model, shell) }
     }
 }
 
 @Composable
-fun Library(model: LibraryModel) {
+fun Library(model: LibraryModel, shell: LibraryShell? = null) {
     val images by model.images.collectAsState()
     val imp by model.import.collectAsState()
     val ctx = LocalContext.current
@@ -235,7 +274,8 @@ fun Library(model: LibraryModel) {
     var deleteFor by remember { mutableStateOf<GuestImage?>(null) }
     var resetFor by remember { mutableStateOf<GuestImage?>(null) }
     var renameFor by remember { mutableStateOf<GuestImage?>(null) }
-    var help by remember { mutableStateOf(false) }
+    val ownHelp = remember { mutableStateOf(false) }
+    var help by (shell?.helpState ?: ownHelp)
     var addMenu by remember { mutableStateOf(false) }
     var library by remember { mutableStateOf(false) }
     var containerFrom by remember { mutableStateOf<GuestImage?>(null) }
@@ -309,9 +349,27 @@ fun Library(model: LibraryModel) {
         }
     }
 
+    val fab: @Composable () -> Unit = {
+            if (newHome) HomeFab(expanded = addMenu, onToggle = { addMenu = it },
+                onImport = { pick.launch(arrayOf("*/*")) },
+                onCatalog = { ctx.startActivity(Intent(ctx, RomCatalogActivity::class.java)) },
+                onLibrary = { library = true }, onNewFolder = { openNewFolder() })
+            else ExtendedFloatingActionButton(
+                onClick = { if (images.isEmpty()) pick.launch(arrayOf("*/*")) else addMenu = true },
+                icon = { Icon(Icons.Rounded.Add, null) },
+                text = { Text(stringResource(R.string.add_firmware)) },
+                expanded = images.isEmpty() || !scroll.state.collapsedFraction.let { it > 0.5f },
+            )
+    }
+    // in the One UI shell the list scrolls under a View app bar, so the button lives in its own layer above both
+    if (shell != null) SideEffect { shell.fab = fab }
+
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
+        modifier = if (shell == null) Modifier.nestedScroll(scroll.nestedScrollConnection) else Modifier,
+        // the One UI shell brings its own background (SESL's round_and_bgcolor) and app bar
+        containerColor = if (shell == null) MaterialTheme.colorScheme.background else Color.Transparent,
+        contentWindowInsets = if (shell == null) ScaffoldDefaults.contentWindowInsets else WindowInsets(0),
+        topBar = { if (shell == null)
             LargeFlexibleTopAppBar(
                 title = { SunsetTitle() },
                 actions = {
@@ -323,18 +381,7 @@ fun Library(model: LibraryModel) {
                 scrollBehavior = scroll,
             )
         },
-        floatingActionButton = {
-            if (newHome) HomeFab(expanded = addMenu, onToggle = { addMenu = it },
-                onImport = { pick.launch(arrayOf("*/*")) },
-                onCatalog = { ctx.startActivity(Intent(ctx, RomCatalogActivity::class.java)) },
-                onLibrary = { library = true }, onNewFolder = { openNewFolder() })
-            else ExtendedFloatingActionButton(
-                onClick = { if (images.isEmpty()) pick.launch(arrayOf("*/*")) else addMenu = true },
-                icon = { Icon(Icons.Rounded.Add, null) },
-                text = { Text(stringResource(R.string.add_firmware)) },
-                expanded = images.isEmpty() || !scroll.state.collapsedFraction.let { it > 0.5f },
-            )
-        },
+        floatingActionButton = { if (shell == null) fab() },
     ) { pad ->
         if (newHome) {
             val full: androidx.compose.foundation.lazy.grid.LazyGridItemSpanScope.() -> androidx.compose.foundation.lazy.grid.GridItemSpan =
