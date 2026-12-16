@@ -176,7 +176,7 @@ internal class BtEmuMesh(
         running = false
         server?.close(); server = null
         timer.shutdownNow()
-        peers.values.toList().forEach { it.close() }
+        ArrayList(peers.values).forEach { it.close() }
     }
 
     fun peers(): List<MeshPeer> = peers.values.mapNotNull { c -> c.catalog?.let { MeshPeer(c.slot, it) } }.sortedBy { it.slot }
@@ -415,10 +415,10 @@ internal class BtEmuMesh(
             closed = true
             stream.close()
             if (slot >= 0 && peers[slot] === this) { peers.remove(slot); log("bluetooth: VM in slot $slot left the mesh") }
-            pending.values.toList().also { pending.clear() }.forEach { it(P.ENOTCONN, BtReader(ByteArray(0))) }
-            spp.values.toList().also { spp.clear() }.forEach { runCatching { it.remoteClosed(P.EIO) } }
-            gattClient.values.toList().also { gattClient.clear() }.forEach { runCatching { it.peerGone() } }
-            gattServed.values.toList().also { gattServed.clear() }.forEach { runCatching { it.close() } }
+            ArrayList(pending.values).also { pending.clear() }.forEach { it(P.ENOTCONN, BtReader(ByteArray(0))) }
+            ArrayList(spp.values).also { spp.clear() }.forEach { runCatching { it.remoteClosed(P.EIO) } }
+            ArrayList(gattClient.values).also { gattClient.clear() }.forEach { runCatching { it.peerGone() } }
+            ArrayList(gattServed.values).also { gattServed.clear() }.forEach { runCatching { it.close() } }
             onChanged?.invoke()
         }
 
