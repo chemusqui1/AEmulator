@@ -594,9 +594,12 @@ class RilStub(
         // Samsung's secril packs the bars the modem shows into the bit error rate: (bars << 8) | ber, one nibble per
         // technology (GSM/WCDMA bits 0-3, CDMA 4-7, EV-DO 8-11, LTE 12-15). SignalStrength.validateInput() unpacks it and the
         // 6.0 getGsmLevel()/getLteLevel() return those nibbles, not a level from the measurements: with a plain 99 the S6 had 0 bars.
-        val ber = if (samsungBars) ((if (lte) 0x4004 else 0x0004) shl 8) or 99 else 99
-        return if (lte) signal(20, ber, -1, -1, -1, -1, -1, 20, 80, 8, 150, 15, NA)
-        else signal(20, ber, -1, -1, -1, -1, -1, 99, NA, NA, NA, NA, NA)
+        // Samsung 4.x (CONFIG_SPLIT_SIGNAL_BARS_AND_RSSI) packs them into the GSM field instead: (bars << 8) | asu, split by
+        // SignalStrength.setSignalBars(); the Galaxy S III Neo (GT-I9300I 4.4.4) takes its level from that and showed 0 bars.
+        val ber = if (samsungBars && api >= 21) ((if (lte) 0x4004 else 0x0004) shl 8) or 99 else 99
+        val gsm = if (samsungBars && api < 21) (4 shl 8) or 20 else 20
+        return if (lte) signal(gsm, ber, -1, -1, -1, -1, -1, 20, 80, 8, 150, 15, NA)
+        else signal(gsm, ber, -1, -1, -1, -1, -1, 99, NA, NA, NA, NA, NA)
     }
 
     /** gsm, ber, CDMA dBm and Ec/Io, EV-DO dBm, Ec/Io and SNR, LTE signal, RSRP, RSRQ, RSSNR, CQI, TD-SCDMA; the technologies the modem is not on stay unknown */

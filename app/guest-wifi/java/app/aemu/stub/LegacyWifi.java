@@ -149,7 +149,9 @@ final class LegacyWifi {
         }
         send(am, ns, true);
 
-        if (Refl.SDK < 14 && connected) {
+        // Modified for OneAEmu (2026-12-16): 4.x too. Its status bar (TouchWiz 4.4 on the GT-I9300I as well) takes the Wi-Fi bar
+        // level only from RSSI_CHANGED, so without it the icon showed level 0 (stat_sys_wifi_signal_0) while connected.
+        if (connected) {
             Intent rs = new Intent(RSSI_CHANGED);
             rs.addFlags(FLAG_REGISTERED_ONLY);
             rs.putExtra("newRssi", svc.rssi());
