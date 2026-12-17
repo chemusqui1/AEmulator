@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dg_title">Protección de datos</string>
+    <string name="dg_cap_logs">Limitar el tamaño de los registros</string>
+    <string name="dg_cap_logs_sub">Los registros de cada máquina guardan solo su parte más reciente, para que no llenen el teléfono. Desactívalo para conservar los registros completos al depurar.</string>
+    <string name="dg_space_check">Comprobar el espacio libre antes de importar</string>
+    <string name="dg_space_check_sub">Un firmware que claramente no cabe se rechaza antes de descomprimirlo, en vez de fallar a medias.</string>
+</resources>

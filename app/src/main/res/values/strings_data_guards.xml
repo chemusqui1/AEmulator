@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu, 2026-12-17: data guards ported from AEmulator CE -->
+<resources>
+    <string name="dg_title">Data protection</string>
+    <string name="dg_cap_logs">Limit the size of logs</string>
+    <string name="dg_cap_logs_sub">Each machine\'s logs keep only their newest part, so they cannot fill the phone. Turn off to keep full logs for debugging.</string>
+    <string name="dg_space_check">Check free space before importing</string>
+    <string name="dg_space_check_sub">A firmware that clearly will not fit is refused before unpacking, instead of failing halfway.</string>
+</resources>

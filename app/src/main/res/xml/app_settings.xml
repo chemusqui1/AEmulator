@@ -41,6 +41,13 @@
         <SwitchPreferenceCompat android:key="pad_rumble" android:title="@string/x_rumble" android:summary="@string/x_rumble_sub" />
     </PreferenceCategory>
 
+    <!-- Added for OneAEmu, 2026-12-17: data guards ported from AEmulator CE -->
+    <PreferenceCategory android:key="cat_data_guards" android:title="@string/dg_title">
+        <SwitchPreferenceCompat android:key="cap_logs" android:title="@string/dg_cap_logs" android:summary="@string/dg_cap_logs_sub" />
+        <SwitchPreferenceCompat android:key="import_space_check" android:title="@string/dg_space_check"
+            android:summary="@string/dg_space_check_sub" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:key="cat_defaults" android:title="@string/as_defaults"
         android:summary="@string/as_defaults_sub">
         <SwitchPreferenceCompat android:key="def_gpu" android:title="@string/vs_gpu" android:summary="@string/vs_gpu_sub" />
