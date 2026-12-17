@@ -1252,6 +1252,9 @@ class LogdSink(private val paths: VmPaths, private val log: (String) -> Unit) {
             sock.setWritable(true, false)
             s = ls
             val outs = HashMap<Int, java.io.FileOutputStream>()
+            // bytes in each buffer file: over LogCap.LOGD_MAX the file keeps its newer half (ported from AEmulator CE)
+            val capped = LogCap.enabled(paths.ctx)
+            val written = HashMap<Int, Long>()
             Thread({
                 val buf = ByteArray(5 * 1024 + 64)
                 val inp = ls.inputStream
@@ -1264,8 +1267,15 @@ class LogdSink(private val paths: VmPaths, private val log: (String) -> Unit) {
                     // here; a record a dying process sends to one of them (liblog picks the buffer, not the caller) never
                     // reached the export. They go to files of their own now, the export's raw tail shows them.
                     val name = when (id) { 0 -> "main"; 1 -> "radio"; 2 -> "events"; 3 -> "system"; 4 -> "main"; 5 -> "stats"; 6 -> "security"; 7 -> "kernel"; else -> continue }
-                    val o = outs.getOrPut(id) { java.io.FileOutputStream(File(dir, name), true) }
+                    val f = File(dir, name)
+                    if (capped && written.getOrPut(id) { f.length() } > LogCap.LOGD_MAX && f.isFile) {   // events is a FIFO: never trimmed
+                        outs.remove(id)?.let { runCatching { it.close() } }
+                        LogCap.keepTail(f, LogCap.LOGD_MAX / 2, text = false)
+                        written[id] = f.length()
+                    }
+                    val o = outs.getOrPut(id) { java.io.FileOutputStream(f, true) }
                     runCatching { o.write(buf, 11, n - 11); if (buf[n - 1].toInt() != 0) o.write(0) }
+                    if (capped) written[id] = (written[id] ?: 0L) + n - 10
                     // header: log id u8, tid u16, realtime (sec u32, nsec u32); then the payload
                     runCatching { keep(id, (buf[1].toInt() and 0xff) or ((buf[2].toInt() and 0xff) shl 8), u32(buf, 3), u32(buf, 7),
                         buf.copyOfRange(11, minOf(n, 11 + PAYLOAD_MAX))) }

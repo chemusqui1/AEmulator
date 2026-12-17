@@ -907,6 +907,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         x86Proto8AtBoot = BinderProtocol.x86Learned8(paths.bin)
         runCatching { logFile.writeText("") }
         log("image \"${img.name}\": ${img.displayVersion}, ${img.skin}, engine ${engine.title}")
+        LogCap.atBoot(ctx, paths.bin, ::log)
         if (img.arch != GuestArch.ARM && engine == Engine.N64)
             log("· guest architecture ${img.arch.id} on the native engine: translators ${img.arch.n64Translators.joinToString(" + ")}, the engine's arm64 guest files are not installed, GPU off")
         else if (img.arch != GuestArch.ARM) log("· guest architecture ${img.arch.id}: translator ${img.arch.qemuLib}, no helper shims until the ${img.arch.id} builds are in assets/engines/*${img.arch.assetSuffix}")
@@ -2957,6 +2958,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
 
     private fun spawn(name: String, cmd: List<String>, env: Map<String, String>): Process {
         val log = paths.log(name)
+        LogCap.atSpawn(ctx, log)
         // A real init starts services with cwd "/", and some firmware daemons open relative paths (MediaTek netd does
         // fopen("proc/cpuinfo")). qemu only remaps absolute guest paths, so netd must start inside the guest root,
         // otherwise the open fails, netd calls feof(NULL) and dies, and system_server then fails to start.
