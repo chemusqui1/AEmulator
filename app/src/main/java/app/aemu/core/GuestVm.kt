@@ -630,7 +630,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         overrides["ro.serialno"] = serial
         overrides["ro.boot.serialno"] = serial
         VmSettings.cleanBaseband(settings.baseband).takeIf { it.isNotEmpty() }?.let { overrides["gsm.version.baseband"] = it }
-        overrides["persist.sys.timezone"] = gmtZone()
+        overrides["persist.sys.timezone"] = GuestTimeZone.pick(paths.root)
         // debugging: run/props.extra — key=value lines on top of everything else
         File(paths.bin, "props.extra").takeIf { it.isFile }?.readLines()?.forEach { l ->
             val k = l.substringBefore('=').trim()
@@ -1604,8 +1604,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         if (engine == Engine.N64) overrides["persist.sys.binary_xml"] = "true"
         overrides["net.dns1"] = "8.8.8.8"
         overrides["net.dns2"] = "1.1.1.1"
-        // в прошивках старая база часовых поясов — передаём текущее смещение, а не название зоны
-        overrides["persist.sys.timezone"] = gmtZone()
+        // the firmware's zone database is old: the phone's zone name only where it gives the same offset (GuestTimeZone)
+        overrides["persist.sys.timezone"] = GuestTimeZone.pick(paths.root)
         // what init reads after /system/build.prop: the default properties of a system-only image (8.0+) and the
         // vendor's own files (on a Treble image the vendor side is the engine's). Only what the image does not say.
         val later = LinkedHashMap<String, String>()
@@ -5634,11 +5634,6 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             later.putIfAbsent("ro.build.fingerprint", p("ro.product.brand") + "/" + p("ro.product.name") + "/" + p("ro.product.device") + ":" +
                 p("ro.build.version.release") + "/" + p("ro.build.id") + "/" + p("ro.build.version.incremental") + ":" + p("ro.build.type") + "/" + p("ro.build.tags"))
         }
-    }
-
-    private fun gmtZone(): String {
-        val h = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3_600_000
-        return if (h == 0) "Etc/GMT" else "Etc/GMT" + (if (h > 0) "-$h" else "+${-h}")
     }
 
     private fun isLinkTo(f: File, target: String) = runCatching { android.system.Os.readlink(f.absolutePath) == target }.getOrDefault(false)

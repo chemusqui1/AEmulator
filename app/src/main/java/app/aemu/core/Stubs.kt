@@ -220,6 +220,8 @@ class RilStub(
         .getOrNull()?.takeIf { it in onStates.indices } ?: 0
     @Volatile private var onSentAt = 0L
     @Volatile private var onConfirmed = false
+    /** Bumped at every radio power change: ends the unsolicited signal reports of the previous power-on. */
+    private val signalGen = java.util.concurrent.atomic.AtomicInteger()
 
     private fun radioOnRejected(c: LocalSocket, o: OutputStream) {
         if (modemCrashed) return
@@ -631,7 +633,32 @@ class RilStub(
         if (on) {
             if (api > 4) unsol(o, UNSOL_RESPONSE_SIM_STATUS_CHANGED, ByteArray(0))   // Cupcake RIL does not know 1019
             unsol(o, UNSOL_RESPONSE_VOICE_NETWORK_STATE_CHANGED, ByteArray(0))
-        }
+            // Added 2026-12-17: the network's time (NITZ), as a real network sends it once the phone is registered. Without
+            // it Samsung's setup wizard (Galaxy S5 5.0/6.0.1) stops on "the network does not provide date and time" and
+            // automatic time zone has nothing to go by. Sent a little later, when telephony has polled the registration.
+            if (sim.present && !cdma) Thread {
+                Thread.sleep(2_000)
+                // rild appends when it received the time (elapsedRealtime, int64): telephony adds the time since then.
+                // The guest reads the same boot clock as this process.
+                if (out === o && !modemCrashed) unsol(o, UNSOL_NITZ_TIME_RECEIVED, str(nitz(System.currentTimeMillis())) +
+                    ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN).putLong(android.os.SystemClock.elapsedRealtime()).array())
+            }.apply { isDaemon = true; name = "ril-nitz" }.start()
+            // Added 2026-12-17: Samsung 4.1-4.3 telephony (Galaxy S4 GT-I9505 4.2.2) never asks for SIGNAL_STRENGTH: like
+            // the real secril, the modem has to report it unsolicited, and without that the status bar kept 0 bars. Sent
+            // after power-on and then every 20 s while the radio stays on, as a modem does.
+            if (samsungBars && api in 16..18) {
+                val gen = signalGen.incrementAndGet()
+                Thread {
+                    var wait = 2_000L
+                    while (true) {
+                        try { Thread.sleep(wait) } catch (e: InterruptedException) { return@Thread }
+                        if (signalGen.get() != gen || out !== o || modemCrashed) return@Thread
+                        unsol(o, UNSOL_SIGNAL_STRENGTH, if (cdma) cdmaSignal() else gsmSignal())
+                        wait = 20_000L
+                    }
+                }.apply { isDaemon = true; name = "ril-signal" }.start()
+            }
+        } else signalGen.incrementAndGet()
     }
 
     /**
@@ -762,6 +789,14 @@ class RilStub(
     private fun signal(vararg v: Int) = if (api <= 4) ints(*v) else v.fold(ByteArray(0)) { acc, x -> acc + le(x) }
     private fun strs(vararg v: String) = le(v.size) + v.fold(ByteArray(0)) { acc, x -> acc + str(x) }
 
+    /** NITZ as the RIL hands it over: UTC "yy/MM/dd,HH:mm:ss", the local offset in quarter hours (DST included), then the DST hours */
+    internal fun nitz(nowMs: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String {
+        val utc = java.text.SimpleDateFormat("yy/MM/dd,HH:mm:ss", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+        val q = zone.getOffset(nowMs) / (15 * 60 * 1000)
+        val dst = if (zone.inDaylightTime(java.util.Date(nowMs))) zone.dstSavings / 3_600_000 else 0
+        return utc.format(java.util.Date(nowMs)) + (if (q < 0) "-" else "+") + kotlin.math.abs(q) + "," + dst
+    }
+
     /** Parcel.writeByteArray: length, then the bytes padded to 4 (what the guest's RIL.responseRaw reads) */
     private fun raw(b: ByteArray): ByteArray = le(b.size) + b + ByteArray((4 - b.size % 4) % 4)
 
@@ -808,6 +843,8 @@ class RilStub(
         private const val RIL_REQUEST_ANSWER = 40
         private val HANGUPS = setOf(12, 13, 14, 17)   // hangup, waiting, foreground, reject (UDUB)
         private const val UNSOL_RESPONSE_VOICE_NETWORK_STATE_CHANGED = 1002
+        private const val UNSOL_NITZ_TIME_RECEIVED = 1008
+        private const val UNSOL_SIGNAL_STRENGTH = 1009
         private const val UNSOL_RESPONSE_SIM_STATUS_CHANGED = 1019
         private const val UNSOL_RESPONSE_CDMA_NEW_SMS = 1020
         private const val UNSOL_RESPONSE_NEW_BROADCAST_SMS = 1021
