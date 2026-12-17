@@ -228,8 +228,25 @@ public final class WifiStub {
                 }
             }
             if (legacy != null) legacy.tick(checkService("connectivity") != null);
-            Thread.sleep(agentDone ? 1000L : 500L);
+            // Modified for OneAEmu (2026-12-17): while the name is held, look ten times a second. Samsung's 7.0 System UI
+            // (Galaxy S6 G920F) fetched "wifi" within the half second it took to notice it, so its quick-settings tile
+            // switched the framework's own service, which has no chip: the tile stayed grey and the system crashed.
+            Thread.sleep(holdName ? 100L : agentDone ? 1000L : 500L);
         }
+    }
+
+    /**
+     * Added for OneAEmu (2026-12-17): Samsung 7.x (Galaxy S6 G920F) checks a Wi-Fi network through the framework's own
+     * WifiWatchdogStateMachine, which system_server reaches through its own WifiManager, not through ours: without a chip it
+     * is null (registerNetworkAgent threw NullPointerException) or crashes system_server on its first link statistics.
+     * The connection goes in as the Ethernet placeholder there; Settings and the status bar still show Wi-Fi.
+     */
+    private static boolean samsungWatchdog() {
+        if (Refl.SDK < 24 || Refl.SDK >= 26) return false;
+        Class<?> m = Refl.cls("android.net.wifi.IWifiManager");
+        if (m == null) return false;
+        for (java.lang.reflect.Method x : m.getMethods()) if (x.getName().equals("getWifiWatchdogMessenger")) return true;
+        return false;
     }
 
     /** On the main thread: bring the registered network in line with the connection state. */
@@ -239,12 +256,13 @@ public final class WifiStub {
             if (connected && net == null) {
                 Object info = svc != null ? svc.wifiInfo() : null;
                 try {
+                    if (samsungWatchdog()) throw new IllegalStateException("Samsung's Wi-Fi watchdog would check it");
                     net = WifiNet.register(looper, connectivity, cfg, WifiNet.Identity.WIFI, info, svc != null ? svc.bandwidthKbps() : WifiService.DEFAULT_KBPS);
                 } catch (Throwable t) {
-                    if (Refl.SDK < 26) throw t;
-                    // 8+: not as a Wi-Fi network; the guest must not lose its internet over that
+                    // 8+, and Samsung 7.x (see samsungWatchdog): not as a Wi-Fi network; the guest must not lose its
+                    // internet over that
                     Refl.log("registering as Wi-Fi failed (" + t + "), registering the Ethernet placeholder instead");
-                    t.printStackTrace(System.out);
+                    if (!(t instanceof IllegalStateException)) t.printStackTrace(System.out);
                     net = WifiNet.register(looper, connectivity, cfg, WifiNet.Identity.ETHERNET, null, WifiService.DEFAULT_KBPS);
                 }
                 if (svc != null) svc.setNetwork(net.network());
