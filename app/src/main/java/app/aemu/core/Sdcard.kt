@@ -67,7 +67,13 @@ object Sdcard {
         }
         runCatching {
             if (Environment.getExternalStorageState() == Environment.MEDIA_MOUNTED) {
-                tries.add(File(File(Environment.getExternalStorageDirectory(), "AEmulator"), "$safe (${img.id})"))
+                val home = File(Environment.getExternalStorageDirectory(), "AEmulator")
+                // The folder is named after the machine, so a rename would start an empty card and leave the photos,
+                // music and APKs behind in the old one. The id at the end of the name is what identifies the machine:
+                // the folder that already carries it is kept. (Ported from AEmulator CE, ylh440104.)
+                val tag = "(${img.id})"
+                home.listFiles()?.filter { it.isDirectory && it.name.endsWith(tag) }?.maxByOrNull { it.lastModified() }?.let { tries.add(it) }
+                tries.add(File(home, "$safe $tag"))
             }
         }
         ctx.getExternalFilesDir(null)?.let { tries.add(File(it, "sdcard-${img.id}")) }
