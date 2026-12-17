@@ -221,6 +221,8 @@
     <string name="update_error">No se pudo buscar actualizaciones: %1$s</string>
     <string name="update_download_error">Error de descarga: %1$s</string>
     <string name="update_open_github">Ver en GitHub</string>
+    <string name="vs_hw_video">Decodificación de vídeo por hardware</string>
+    <string name="vs_hw_video_sub">Los vídeos H.264 del invitado los decodifica el chip de vídeo del teléfono: mucha menos CPU, 1080p fluido y vídeos High profile que Android 4.x no puede reproducir en software. Desactivado: el decodificador software del firmware, como antes. Se aplica en el siguiente arranque.</string>
     <string name="vs_camera">Cámara del host (experimental)</string>
     <string name="vs_camera_sub">ROMs HAL1: vista previa y fotos de 640×480, cámara trasera/frontal. Requiere permiso y un reinicio completo de la VM. La cámara se cierra cuando OneAEmu pasa a segundo plano; vuelve a abrir la app de cámara del invitado. Sin grabación de vídeo.</string>
     <string name="vs_microphone">Micrófono del host (experimental)</string>

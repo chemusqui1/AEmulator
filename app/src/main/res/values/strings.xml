@@ -339,6 +339,8 @@
     <string name="update_error">Failed to check for updates: %1$s</string>
     <string name="update_download_error">Download failed: %1$s</string>
     <string name="update_open_github">View on GitHub</string>
+    <string name="vs_hw_video">Hardware video decoding</string>
+    <string name="vs_hw_video_sub">H.264 videos in the guest are decoded by the phone\'s own video chip: far less CPU, smooth 1080p, and High-profile videos that Android 4.x cannot play in software. Off: the firmware\'s software decoder, as before. Applies at the next start.</string>
     <string name="vs_camera">Host camera (experimental)</string>
     <string name="vs_camera_sub">Passes the phone\'s real cameras through (every lens): their resolutions, video size, frame rate, zoom, flash and focus, full-size photos and, to a guest that can say so (HAL 3, Android 8 and newer), aperture, focal length, sensor size, ISO range and more. Requires permission and a full VM restart. Camera closes when OneAEmu is backgrounded; reopen the guest camera app.</string>
     <string name="vs_camera_custom">Custom camera specs</string>

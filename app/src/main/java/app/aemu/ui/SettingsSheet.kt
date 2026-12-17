@@ -407,6 +407,9 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
                 if (img.api in 14..25) {
                     Toggle(stringResource(R.string.vs_microphone), stringResource(R.string.vs_microphone_sub), s.microphone) { s = s.copy(microphone = it) }
                 }
+                if (app.aemu.core.HwVideo.offered(img)) {
+                    Toggle(stringResource(R.string.vs_hw_video), stringResource(R.string.vs_hw_video_sub), s.hwVideo) { s = s.copy(hwVideo = it) }
+                }
                 if (img.api >= 23) {
                     Toggle(stringResource(R.string.vs_fingerprint), stringResource(R.string.vs_fingerprint_sub), s.fingerprint) { s = s.copy(fingerprint = it) }
                 }

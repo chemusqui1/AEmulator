@@ -265,6 +265,9 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     /** 4.x-прошивки пишут через входной поток нашего HAL; 2.x-движок входной поток не отдаёт. */
     val microphoneSupported get() = engine == Engine.KK && img.api in 14..25 && !recoveryMode && !nativeUi
     private val microphone = MicBridge(ctx, paths, { settings.microphone && microphoneSupported }, ::log)
+    // OneAEmu (2026-12-17): H.264 on the phone's hardware decoder for 32-bit Android 4.0 - 6.0 guests, see [HwVideo]
+    private val hwVideo = HwVideo(paths, ::log)
+    @Volatile private var hwVideoPlugin = false
     fun micVisible(visible: Boolean) { microphone.visible(visible) }
     val fingerprint = FingerprintBridge(this, ::log)
     /** Added for AEmulator Plus (2026-12-09): firmware that runs BlueZ 4 (Android 2.3 - 4.1) uses it as it is: bluetoothd and D-Bus in the guest, the kernel's Bluetooth stack from [BlueZKernel]. */
@@ -950,6 +953,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         LegacyRootPackage.entries.forEach { it.deactivate(paths.root) }
         if (!magiskOn && MagiskCore.leftovers(paths.root)) MagiskCore.deactivate(paths.root, ::log)
 
+        // OneAEmu (2026-12-17): before fixup, whose stagefrighthw stub step only fills an empty place
+        hwVideoPlugin = hwVideo.prepareTree(img, settings.hwVideo) { EngineAssets.open(ctx, it) }
         val fixer = TreeFixer(ctx, paths, img, ::log)
         fixer.fixup()
         if (settings.radio && !legacyFw) {
@@ -1777,6 +1782,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         motion.serve()
         if (s.camera && cameraSupported) camera.serve()
         if (s.microphone && microphoneSupported) microphone.serve()
+        if (hwVideoPlugin) hwVideo.start(ctx.applicationInfo.nativeLibraryDir) { it.start() }
         if (btMode() != BtMode.OFF) bluetooth.serve()
         if (s.nfc && nfcSupported) nfc.serve()
         if (s.gps && gpsSupported) gps.serve()
@@ -5140,6 +5146,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             step("folderShare", 8_000) { folderShare?.stop(); folderShare = null }
             step("camera") { camera.stop() }
             step("microphone") { microphone.stop() }
+            step("hwVideo") { hwVideo.stop() }
             step("bluetooth") { bluetooth.stop() }
             step("nfc") { nfc.stop() }
             step("gps") { gps.stop() }

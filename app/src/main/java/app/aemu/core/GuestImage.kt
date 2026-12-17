@@ -250,6 +250,9 @@ data class VmSettings(
      *  instead of having the host renderer show it directly (ro.aemu.gl_fb_direct). For a firmware that shows nothing or the wrong thing
      *  in the direct mode. Applies at the next start. */
     val fbCopy: Boolean = false,
+    /** OneAEmu, 2026-12-17. On by default: 32-bit ARM guests of Android 4.0 - 6.0 decode H.264 on the phone's hardware decoder
+     *  (see [HwVideo]); off puts the firmware's software decoder back. Applies at the next start. */
+    val hwVideo: Boolean = true,
     /** Off by default, needs [gpu]. On: 64-bit guests of Android 7.0+ on the 64-bit engine get a Vulkan 1.0 driver that plays on the phone's own Vulkan (see [VulkanBridge]). Applies at the next start. */
     val vulkan: Boolean = false,
     /**
@@ -328,6 +331,7 @@ data class VmSettings(
         .put("disableWatchdog", disableWatchdog)
         .put("glTrace", glTrace)
         .put("fbCopy", fbCopy)
+        .put("hwVideo", hwVideo)
         .put("vulkan", vulkan)
         .put("skipPermissionWait", skipPermissionWait)
         .put("useArtBootImage", useArtBootImage)
@@ -664,6 +668,7 @@ data class VmSettings(
                 disableWatchdog = o.optBoolean("disableWatchdog", d.disableWatchdog),
                 glTrace = o.optBoolean("glTrace", d.glTrace),
                 fbCopy = o.optBoolean("fbCopy", d.fbCopy),
+                hwVideo = o.optBoolean("hwVideo", d.hwVideo),
                 vulkan = o.optBoolean("vulkan", d.vulkan),
                 skipPermissionWait = o.optBoolean("skipPermissionWait", d.skipPermissionWait),
                 useArtBootImage = o.optBoolean("useArtBootImage", d.useArtBootImage),
