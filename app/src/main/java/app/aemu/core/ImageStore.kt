@@ -120,7 +120,8 @@ object ImageStore {
      */
     fun clone(ctx: Context, src: GuestImage, name: String, copyData: Boolean, customSettings: VmSettings? = null, cancelled: () -> Boolean = { false }, progress: (String) -> Unit): GuestImage {
         val from = VmPaths(ctx, src.id)
-        val need = du(from.root) + du(File(from.root, "system").canonicalFile).takeIf { File(from.root, "system").canonicalPath != File(from.root, "system").path } .let { it ?: 0 }
+        val need = du(from.root) + du(File(from.root, "system").canonicalFile).takeIf { File(from.root, "system").canonicalPath != File(from.root, "system").path } .let { it ?: 0 } +
+            du(RecoveryImage.dir(from))
         val free = imagesDir(ctx).usableSpace
         if (need + (200L shl 20) > free) localizedError("not enough space: need ${need shr 20} MB, free ${free shr 20} MB", R.string.err_not_enough_space_need_mb_free, need shr 20, free shr 20)
         val id = newId(ctx)
@@ -162,6 +163,10 @@ object ImageStore {
             // ownership table is keyed by inode: the fresh copy gets its own on first boot
             if (!copyData) { File(to.root, "dhd.owners").delete(); File(to.root, "dhd.owners.seeded").delete() }
             (listOf("props.base", "system.base.img", SquashLayout.NAME) + SystemLayout.ALL_NAMES).forEach { n -> File(from.dir, n).takeIf { it.isFile }?.copyTo(File(to.dir, n), true) }
+            RecoveryImage.dir(from).takeIf { it.isDirectory }?.let { rec ->
+                progress("recovery")
+                copyRecovery(rec, RecoveryImage.dir(to), from.root, to.root, cancelled)
+            }
             val img = src.copy(id = id, name = name, baseId = src.baseId.ifEmpty { src.id },
                 settings = customSettings ?: src.settings,
                 createdAt = System.currentTimeMillis(),
@@ -191,6 +196,36 @@ object ImageStore {
 
     private val RESET_DIRS = listOf("data", "system", "user", "property", "anr", "tombstones", "backup", "misc/wifi",
         "misc/keystore", "local/tmp", "app", "app-private", "app-asec", "media", "user_de", "system_de", "system_ce", "misc_de", "misc_ce")
+
+    /**
+     * The recovery ramdisk carried into a new container (ported from AEmulator CE, ylh440104). Its system, data and
+     * cache entries are links into the firmware's own tree: they are pointed at the new container's, or a recovery
+     * started there would flash or wipe the original machine. dev, proc and sys are left out (the recovery start
+     * makes them), and the memory-card link becomes an empty folder so the new container links its own card.
+     */
+    private fun copyRecovery(a: File, b: File, fromRoot: File, toRoot: File, cancelled: () -> Boolean, depth: Int = 0) {
+        if (cancelled()) error("cancelled")
+        val top = depth == 1
+        val st = runCatching { Os.lstat(a.path) }.getOrNull() ?: return
+        when {
+            android.system.OsConstants.S_ISLNK(st.st_mode) -> {
+                if (top && a.name == "sdcard") { b.mkdirs(); return }
+                val target = runCatching { Os.readlink(a.path) }.getOrNull() ?: return
+                val from = fromRoot.absolutePath
+                val fixed = if (target == from || target.startsWith("$from/")) toRoot.absolutePath + target.removePrefix(from) else target
+                runCatching { Os.symlink(fixed, b.path) }
+            }
+            android.system.OsConstants.S_ISDIR(st.st_mode) -> {
+                if (top && (a.name == "dev" || a.name == "proc" || a.name == "sys")) return
+                b.mkdirs()
+                for (c in a.list().orEmpty()) copyRecovery(File(a, c), File(b, c), fromRoot, toRoot, cancelled, depth + 1)
+            }
+            android.system.OsConstants.S_ISREG(st.st_mode) -> {
+                a.inputStream().use { i -> b.outputStream().use { i.copyTo(it, 1 shl 16) } }
+                runCatching { Os.chmod(b.path, st.st_mode and 0xfff) }
+            }
+        }
+    }
 
     fun wipe(f: File) {
         val isLink = runCatching { android.system.OsConstants.S_ISLNK(Os.lstat(f.path).st_mode) }.getOrDefault(false)
