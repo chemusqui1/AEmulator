@@ -157,6 +157,10 @@ struct audio_stream_in {
     int (*set_gain)(struct audio_stream_in *s, float gain);
     long (*read)(struct audio_stream_in *s, void *buf, size_t bytes);
     uint32_t (*get_input_frames_lost)(struct audio_stream_in *s);
+    /* Added for OneAEmu (2026-12-17): 6.0+ reads get_capture_position here and calls it when it is not NULL. Without the
+       slot the next field (in.fd, -1 while the mic is closed) was called: Samsung 7.0 audioserver (Galaxy S6 G920F) died
+       with SIGSEGV at 0xfffffffe in AudioIn_16 when Google's hotword opened the mic. Earlier AudioFlingers never read it. */
+    fnp get_capture_position;
 };
 
 /* ---- audio_hw_device (KitKat) ---- */
