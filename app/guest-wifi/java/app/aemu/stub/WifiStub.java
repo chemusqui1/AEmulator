@@ -128,7 +128,7 @@ public final class WifiStub {
      */
     private static boolean systemUiStarted() {
         try {
-            Object am = Refl.callStatic(Refl.cls("android.app.ActivityManagerNative"), "getDefault");
+            Object am = Refl.activityManager();
             Object list = am == null ? null : am.getClass().getMethod("getRunningAppProcesses").invoke(am);
             if (!(list instanceof java.util.List)) return false;
             for (Object info : (java.util.List<?>) list) {

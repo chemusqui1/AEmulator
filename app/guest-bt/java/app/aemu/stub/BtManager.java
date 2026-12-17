@@ -8,6 +8,11 @@ import android.bluetooth.IBluetoothStateChangeCallback;
 
 /** "bluetooth_manager": what BluetoothAdapter.getDefaultAdapter() looks up. Thin; BtCore holds the state. */
 final class BtManager extends IBluetoothManager.Stub {
+
+    @Override public boolean onTransact(int code, android.os.Parcel data, android.os.Parcel reply, int flags) throws android.os.RemoteException {
+        try { return super.onTransact(code, data, reply, flags); }
+        catch (AbstractMethodError e) { return BtMissing.answer(this, code, reply, flags, e); }
+    }
     private final BtCore core;
 
     BtManager(BtCore core) { this.core = core; }

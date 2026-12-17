@@ -24,6 +24,11 @@ import java.util.concurrent.Executors;
  * bridged: those calls are accepted and do nothing.
  */
 final class BtGatt extends IBluetoothGatt.Stub {
+
+    @Override public boolean onTransact(int code, android.os.Parcel data, android.os.Parcel reply, int flags) throws android.os.RemoteException {
+        try { return super.onTransact(code, data, reply, flags); }
+        catch (AbstractMethodError e) { return BtMissing.answer(this, code, reply, flags, e); }
+    }
     private static final int GATT_ERROR = 133;
     private static final int GATT_LOCAL_TERMINATED = 22;
     private static final int KIND_SERVICE = 1, KIND_CHAR = 2, KIND_DESC = 3;

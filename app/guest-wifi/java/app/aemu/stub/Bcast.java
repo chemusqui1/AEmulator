@@ -40,8 +40,7 @@ final class Bcast {
      */
     static Intent sticky(String action) {
         try {
-            Object am = Refl.callStatic(Refl.cls("android.app.ActivityManager"), "getService");
-            if (am == null) am = Refl.callStatic(Refl.cls("android.app.ActivityManagerNative"), "getDefault");
+            Object am = Refl.activityManager();
             if (am == null) return null;
             Method m = null;
             for (Method c : am.getClass().getMethods()) if (c.getName().equals("registerReceiver")) { m = c; break; }
@@ -64,8 +63,7 @@ final class Bcast {
 
     private static boolean send0(Intent intent, boolean sticky) {
         try {
-            Object am = Refl.callStatic(Refl.cls("android.app.ActivityManager"), "getService");
-            if (am == null) am = Refl.callStatic(Refl.cls("android.app.ActivityManagerNative"), "getDefault");
+            Object am = Refl.activityManager();
             if (am == null) { if (failures++ < 5) Refl.log("broadcast: no activity manager"); return false; }
             Method m = null;
             for (Method c : am.getClass().getMethods()) if (c.getName().equals("broadcastIntentWithFeature")) { m = c; break; }

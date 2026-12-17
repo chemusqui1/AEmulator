@@ -35,6 +35,33 @@ final class Refl {
         } catch (Throwable ignored) { }
     }
 
+    private static Object amProxy;
+    private static Object amBinder;
+    /** bumped each time ActivityManager is a new one (system_server started again) */
+    static volatile int amGeneration;
+
+    /**
+     * Added 2026-12-17: ActivityManager as the system has it now. The framework's own getDefault()/getService() keep the
+     * proxy of the first one for the life of this process, and this process outlives a restart of system_server: every
+     * broadcast after the first restart failed with DeadObjectException (Galaxy S5 4.4.2: Wi-Fi off and no networks until
+     * the guest was started again). The binder is looked up again whenever the one held is dead.
+     */
+    static synchronized Object activityManager() {
+        try {
+            if (amProxy != null && amBinder instanceof android.os.IBinder && ((android.os.IBinder) amBinder).isBinderAlive()) return amProxy;
+            Object b = callStatic(cls("android.os.ServiceManager"), "getService", "activity");
+            if (!(b instanceof android.os.IBinder)) return null;
+            Object am = callStatic(cls("android.app.IActivityManager$Stub"), "asInterface", b);
+            if (am == null) am = callStatic(cls("android.app.ActivityManagerNative"), "asInterface", b);
+            if (am == null) return null;
+            if (amBinder != null && amBinder != b) { amGeneration++; log("ActivityManager is a new one (system_server started again)"); }
+            amBinder = b; amProxy = am;
+            return am;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
     static Class<?> cls(String name) {
         try { return Class.forName(name); } catch (Throwable t) { return null; }
     }

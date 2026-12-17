@@ -30,6 +30,11 @@ import java.util.concurrent.TimeUnit;
  * (discoverable mode, the pairing UI, removing a bond) is emulated inside the guest and never touches the phone.
  */
 final class BtCore extends IBluetooth.Stub implements BtHost.Listener {
+
+    @Override public boolean onTransact(int code, android.os.Parcel data, android.os.Parcel reply, int flags) throws android.os.RemoteException {
+        try { return super.onTransact(code, data, reply, flags); }
+        catch (AbstractMethodError e) { return BtMissing.answer(this, code, reply, flags, e); }
+    }
     static final int STATE_OFF = 10, STATE_TURNING_ON = 11, STATE_ON = 12, STATE_TURNING_OFF = 13;
     static final int BOND_NONE = 10, BOND_BONDING = 11, BOND_BONDED = 12;
     static final int SCAN_NONE = 20, SCAN_CONNECTABLE = 21, SCAN_DISCOVERABLE = 23;

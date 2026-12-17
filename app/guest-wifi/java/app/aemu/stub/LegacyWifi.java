@@ -40,6 +40,7 @@ final class LegacyWifi {
     private long nextProbe;
     private int probes;
     private int overwrites;
+    private int generation;
 
     LegacyWifi(WifiConfig cfg, WifiService svc) {
         this.cfg = cfg;
@@ -59,8 +60,10 @@ final class LegacyWifi {
     void tick(boolean connectivityUp) {
         if (!connectivityUp) return;
         long now = SystemClock.elapsedRealtime();
-        Object am = Refl.callStatic(Refl.cls("android.app.ActivityManagerNative"), "getDefault");
+        Object am = Refl.activityManager();
         if (am == null) return;
+        // a new system_server: its ActivityManager has to be ready again before anything is sent, and the state goes out anew
+        if (Refl.amGeneration != generation) { generation = Refl.amGeneration; ready = false; probes = 0; dirty = true; }
         if (!systemReady(am, now)) return;
         if (scan) {
             scan = false;
