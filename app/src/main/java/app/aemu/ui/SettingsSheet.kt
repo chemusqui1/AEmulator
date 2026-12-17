@@ -297,6 +297,11 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
                     }
                     Text(stringResource(R.string.vs_screen_hint), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+                    // Added for OneAEmu (2026-12-17): every frame of an older guest costs more at 1080p (a 6.0 Galaxy S5: 22 fps at
+                    // 1080x1920 against 33 at 720x1280 when swiping the home screen)
+                    if (minOf(s.width, s.height) >= 1080) Text(stringResource(R.string.pf_resolution_warning),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(top = 6.dp))
                     if (s.hostResolution) Text(stringResource(R.string.vs_host_resolution_sub),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp))

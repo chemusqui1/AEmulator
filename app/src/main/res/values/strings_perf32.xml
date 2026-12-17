@@ -4,4 +4,5 @@
     <string name="pf_title">Performance</string>
     <string name="pf_gpu_frames">Keep app frames on the GPU (32-bit)</string>
     <string name="pf_gpu_frames_sub">Android 4.4 to 5.1 hand each app frame to the system without copying it through guest memory. Turn off if a system shows black windows. Applies on the next start.</string>
+    <string name="pf_resolution_warning">1080p or more makes the guest slower, older systems above all. If one stutters, try 720×1280.</string>
 </resources>
