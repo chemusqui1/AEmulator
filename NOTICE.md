@@ -34,6 +34,14 @@ The key mapping (keyboard and controller keys held as touches on the guest scree
 `ui/KeymapOverlayView.kt`) comes from the same commit `2758a311`, adapted so that the mapped fingers
 go along with the fingers on the phone's screen and a controller's stick drives the joystick spot.
 
+## 2026-12-17: data guards from AEmulator CE
+
+The data guards were ported from [ylh440104/AEmulator-CE](https://github.com/ylh440104/AEmulator-CE)
+(GPL-3.0) by ylh440104, commits `e7d4754f` and `abe4b129`, with the original authorship kept in Git:
+a running machine cannot be deleted or reset, the memory-card folder survives a rename, a container
+gets its own copy of the recovery, the logs are bounded (`core/LogCap.kt`) and an import checks the
+free space first. Two of them can be turned off in the app settings ("Data protection").
+
 ## 2026-12-17: hardware video decoding from RedMagicEMU
 
 The host side of hardware video decoding, `native/videobridge` (the decoder program

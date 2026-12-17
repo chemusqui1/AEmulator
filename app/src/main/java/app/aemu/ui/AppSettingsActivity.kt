@@ -63,6 +63,8 @@ object Links {
     const val AEMULATOR_X = "https://github.com/afonsocarolas/AEmulator-X"
     /** Added for OneAEmu, 2026-12-17: the host side of hardware video decoding comes from RedMagicEMU */
     const val REDMAGIC_EMU = "https://github.com/poohpiggy/RedMagicEMU"
+    /** Added for OneAEmu, 2026-12-17: the data guards come from AEmulator CE */
+    const val AEMULATOR_CE = "https://github.com/ylh440104/AEmulator-CE"
 }
 
 /**

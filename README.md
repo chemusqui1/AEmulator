@@ -142,6 +142,10 @@ Claude Code. It stands on the work of many others:
 - **[afonsocarolas/AEmulator-X](https://github.com/afonsocarolas/AEmulator-X)** by carolasa62,
   whose picture-in-picture, external display and controller vibration were ported with their
   authorship kept.
+- **[ylh440104/AEmulator-CE](https://github.com/ylh440104/AEmulator-CE)** by ylh440104, whose
+  data guards (no delete or reset of a running machine, the card folder kept on rename, the
+  recovery carried into containers, bounded logs, a free-space check before importing) were
+  ported with their authorship kept.
 - **[poohpiggy/RedMagicEMU](https://github.com/poohpiggy/RedMagicEMU)** by poohpiggy, whose video
   bridge (`native/videobridge`) is the host side of hardware video decoding: the guest's H.264
   goes to the phone's own decoder.
