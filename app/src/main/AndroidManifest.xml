@@ -93,6 +93,7 @@
             android:theme="@style/Theme.OneAEmu"
             android:parentActivityName=".ui.MainActivity" />
 
+        <!-- Modified for OneAEmu, 2026-12-17: the machine windows support picture-in-picture (ported from AEmulator X) -->
         <activity
             android:name=".ui.VmActivity"
             android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|density|uiMode|navigation"
@@ -100,6 +101,7 @@
             android:launchMode="standard"
             android:process=":vm"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.AEmulator.Vm" />
@@ -112,6 +114,7 @@
             android:launchMode="standard"
             android:process=":vm1"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.AEmulator.Vm" />
@@ -124,6 +127,7 @@
             android:launchMode="standard"
             android:process=":vm2"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.AEmulator.Vm" />
@@ -136,6 +140,7 @@
             android:launchMode="standard"
             android:process=":vm3"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.AEmulator.Vm" />

@@ -1,5 +1,6 @@
 /* Modified for AEmulator Plus, 2026-12-05: Bluetooth manager menu entry (emulated Bluetooth).
  * Modified for AEmulator Plus, 2026-12-09: generic gamepad button, on-screen controller and host controller input.
+ * Modified for OneAEmu, 2026-12-17: picture-in-picture and the external display, ported from AEmulator X (afonsocarolas/AEmulator-X).
  * Modified for AEmulator Plus, 2026-11-25: Xperia Play slider button and gamepad window.
  * Modified for AEmulator Plus, 2026-11-09: two machines on one tab (split screen).
  * Modified for AEmulator Plus, 2026-11-09: several machines at once (one process slot each), one window with a tab bar.
@@ -272,6 +273,17 @@ open class VmActivity : ComponentActivity() {
     // screen recording of the running guest (menu: Record screen / Stop recording)
     private var recorder: app.aemu.core.ScreenRecorder? = null
     private var recOn by mutableStateOf(false)
+    /**
+     * Ported from AEmulator X (96eaa491), 2026-12-17: the window is a floating picture-in-picture window; only the guest's screen
+     * shows then (no tab bar, controls, menu or skin) and the machine keeps running.
+     */
+    private var inPip by mutableStateOf(false)
+    /** Ported from AEmulator X (2758a311), 2026-12-17: the guest's screen on a connected monitor or TV (see [ExternalScreen]). */
+    private var external: ExternalScreen? = null
+    private var externalOn by mutableStateOf(false)
+    private var externalAvailable by mutableStateOf(false)
+    @Volatile private var externalFeed = false
+    private var externalListener: android.hardware.display.DisplayManager.DisplayListener? = null
     private var grabScratch: android.graphics.Bitmap? = null
     private var grabOut: android.graphics.Bitmap? = null
     private val grabThread by lazy { android.os.HandlerThread("frame-grab").apply { start() } }
@@ -606,10 +618,12 @@ open class VmActivity : ComponentActivity() {
         }
         setContentView(stack)
         applyPane(TabRegistry.entryOf(applicationContext, vm.img.id)?.paneOf(vm.img.id))
+        watchExternalDisplays()
 
         // экран гостя вписываем с сохранением пропорций над панелью кнопок
         updateGuestLayout = layout@{
             if (root.width <= 0 || root.height <= 0) return@layout
+            if (inPip) { layoutForPip(root); return@layout }
             val aw = root.width - root.paddingLeft - root.paddingRight
             val ah = root.height - root.paddingTop - root.paddingBottom
             val look = vmTheme.inMode(skinMode)
@@ -704,7 +718,7 @@ open class VmActivity : ComponentActivity() {
         vm.screenTiming = screenTimingCallback
         state = vm.state
         logLines.addAll(vm.lines().takeLast(200))
-        stateListener = { st: GuestVm.State -> runOnUiThread { state = st } }
+        stateListener = { st: GuestVm.State -> runOnUiThread { state = st; updatePipParams(); autoExternal() } }
         vm.onState(stateListener!!)
         adbdUp = vm.adbdUp
         adbdListener = { up: Boolean -> runOnUiThread { adbdUp = up } }
@@ -785,6 +799,8 @@ open class VmActivity : ComponentActivity() {
         windowTurns = windowManager.defaultDisplay.rotation
         hostUi = app.aemu.AppPrefs.hostUiOptions(this)
         tabBarHidden = app.aemu.AppPrefs.tabBarHidden(this) // another machine's window may have changed it
+        updatePipParams()
+        autoExternal()
         applyTabBar()
         applyVmTheme()
         applyCutoutBarrier()
@@ -1005,6 +1021,9 @@ open class VmActivity : ComponentActivity() {
         vmRoot = null
         heldNavKeys.releaseAll()
         vnc?.stop(); vnc = null; vncOn = false
+        stopExternal()
+        externalListener?.let { l -> external?.unlisten(l) }
+        externalListener = null
         recorder?.let { r -> recorder = null; recOn = false; thread { r.stop() } }
         if (::guest.isInitialized) guest.stop()
         shellRx?.let { runCatching { unregisterReceiver(it) } }
@@ -1047,7 +1066,7 @@ open class VmActivity : ComponentActivity() {
     }
 
     /** one tab bar per screen: the bottom half has none (left and right halves both touch the top); the person can fold it away */
-    private fun tabBarShown() = panePos != 'B' && !tabBarHidden
+    private fun tabBarShown() = panePos != 'B' && !tabBarHidden && !inPip
 
     private fun applyTabBar() {
         tabStripView?.visibility = if (tabBarShown()) android.view.View.VISIBLE else android.view.View.GONE
@@ -1479,7 +1498,12 @@ open class VmActivity : ComponentActivity() {
      * The current frame at the guest's resolution as ARGB pixels: the fb0 file, or (in-app GPU bridge, where fb0 stays
      * empty) the SurfaceView through PixelCopy. Waits for the copy, so never call it on the main thread.
      */
-    private fun grabFrame(px: IntArray): Boolean {
+    private fun grabFrame(px: IntArray): Boolean = synchronized(grabLock) { grabFrameLocked(px) }
+
+    /** VNC, a recording and the external display may all take frames at once; they share [grabScratch] and [grabOut] */
+    private val grabLock = Any()
+
+    private fun grabFrameLocked(px: IntArray): Boolean {
         val g = guest
         val dw = g.displayW
         val dh = g.displayH
@@ -1508,6 +1532,133 @@ open class VmActivity : ComponentActivity() {
         android.graphics.Canvas(out).drawBitmap(tmp, null, android.graphics.Rect(0, 0, out.width, out.height), null)
         out.getPixels(px, 0, dw, 0, 0, dw, dh)
         return true
+    }
+
+    // ------------------------------------------------------------------ picture-in-picture (ported from AEmulator X, 96eaa491)
+
+    /**
+     * Picture-in-picture is offered while the machine runs in a window of its own (not a half of a split) and the app setting is on.
+     * From Android 12 the system shrinks the window by itself when the person goes home; this is what keeps that offer up to date.
+     */
+    private fun pipWanted() = ::vm.isInitialized && hostUi.pictureInPicture && panePos == null && !overlayVariant &&
+        (state == GuestVm.State.RUNNING || state == GuestVm.State.BOOTING) &&
+        packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+
+    private fun pipParams(): android.app.PictureInPictureParams {
+        // Android only takes ratios between 1:2.39 and 2.39:1
+        val w = guestW.coerceAtLeast(1); val h = guestH.coerceAtLeast(1)
+        val ratio = (w.toFloat() / h).coerceIn(1 / 2.39f, 2.39f)
+        val b = android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational((ratio * 1000).toInt(), 1000))
+        if (android.os.Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(pipWanted()).setSeamlessResizeEnabled(true)
+        return b.build()
+    }
+
+    private fun updatePipParams() {
+        if (!::vm.isInitialized) return
+        runCatching { setPictureInPictureParams(pipParams()) }
+    }
+
+    /** Before Android 12 the window goes into picture-in-picture here, when the person leaves it (Home, Recents). */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (android.os.Build.VERSION.SDK_INT < 31 && pipWanted() && !isInPictureInPictureMode && !leavingForOwnWindow)
+            runCatching { enterPictureInPictureMode(pipParams()) }
+        leavingForOwnWindow = false
+    }
+
+    /** set while this window opens another window of the app (another tab, settings): leaving it like that is no reason for PiP */
+    private var leavingForOwnWindow = false
+
+    override fun startActivity(intent: Intent?, options: android.os.Bundle?) {
+        leavingForOwnWindow = true
+        super.startActivity(intent, options)
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip = isInPictureInPictureMode
+        if (isInPictureInPictureMode) { menuOpen = false; showLog = false; heldNavKeys.releaseAll() }
+        if (isInPictureInPictureMode && resizeMode) applyResizeMode(false)
+        frameView?.visibility = if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        applyTabBar()
+        updateGuestLayout?.invoke()
+    }
+
+    /** In picture-in-picture the guest's screen fills the little window, its shape kept, without skin or controls. */
+    private fun layoutForPip(root: FrameLayout) {
+        if (skinLayout != null) skinLayout = null
+        cutoutView?.let { it.visibility = View.GONE }
+        guest.roundTouch = false
+        syncGuestSurface(false)
+        box.rotation = 0f
+        val rw = root.width - root.paddingLeft - root.paddingRight
+        val rh = root.height - root.paddingTop - root.paddingBottom
+        val fit = ExternalFit.fit(guestW, guestH, rw, rh)
+        val lp = box.layoutParams as FrameLayout.LayoutParams
+        if (lp.width != fit[2] || lp.height != fit[3] || lp.leftMargin != fit[0] || lp.topMargin != fit[1]) {
+            lp.width = fit[2]; lp.height = fit[3]; lp.gravity = Gravity.LEFT or Gravity.TOP
+            lp.leftMargin = fit[0]; lp.topMargin = fit[1]
+            box.layoutParams = lp
+        }
+    }
+
+    // ------------------------------------------------------------------ external display (ported from AEmulator X, 2758a311)
+
+    /** the person turned the external screen off by hand: it is not shown again by itself until a display is plugged in anew */
+    private var externalDismissed = false
+
+    private fun watchExternalDisplays() {
+        val ext = ExternalScreen(this)
+        external = ext
+        externalAvailable = ext.displays().isNotEmpty()
+        externalListener = ext.listen {
+            runOnUiThread {
+                val was = externalAvailable
+                externalAvailable = ext.displays().isNotEmpty()
+                if (!externalAvailable && externalOn) stopExternal()
+                if (externalAvailable && !was) { externalDismissed = false; autoExternal() }
+            }
+        }
+    }
+
+    /** With the app setting on, a connected display shows the machine by itself while this window is the one in front. */
+    private fun autoExternal() {
+        if (!::vm.isInitialized || externalOn || externalDismissed || !externalAvailable || !hostUi.externalDisplay) return
+        if (state != GuestVm.State.BOOTING && state != GuestVm.State.RUNNING) return
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
+        startExternal()
+    }
+
+    private fun startExternal() {
+        val ext = external ?: return
+        if (!ext.show()) { toast(getString(R.string.x_ext_none)); return }
+        externalOn = true
+        externalFeed = true
+        vm.log("external display: showing on ${ext.shownOn ?: "?"}")
+        thread(name = "aemu-ext-feed") {
+            var px = IntArray(0)
+            try {
+                while (externalFeed) {
+                    val started = android.os.SystemClock.uptimeMillis()
+                    val w = guest.displayW
+                    val h = guest.displayH
+                    if (w > 0 && h > 0) {
+                        if (px.size != w * h) px = IntArray(w * h)
+                        if (grabFrame(px)) ext.post(px, w, h)
+                    }
+                    val rest = EXTERNAL_FRAME_MS - (android.os.SystemClock.uptimeMillis() - started)
+                    if (rest > 0) Thread.sleep(rest)
+                }
+            } catch (_: InterruptedException) {
+            }
+        }
+    }
+
+    private fun stopExternal(manual: Boolean = false) {
+        if (manual) externalDismissed = true
+        externalFeed = false
+        external?.dismiss()
+        externalOn = false
     }
 
     /** VNC on/off. Each session gets a password of its own, shown here and in the log. */
@@ -2234,6 +2385,8 @@ open class VmActivity : ComponentActivity() {
         val gamepadLookShown = skinKeys.any { (a, _) -> a is SkinAction.Pad && a.group == PadGroup.GAMEPAD }
         LaunchedEffect(skinGamepad, gamepadLookShown, extraPlay) { if (skinGamepad && extraPlay) sliderOut = gamepadLookShown }
         Box(Modifier.fillMaxSize()) {
+            // picture-in-picture: only the firmware's screen is shown (ported from AEmulator X)
+            if (inPip) return@Box
             led?.takeIf { it.lit && showLed && !vmTheme.inMode(skinMode).let { it.isSkin && it.skinLedHidden } }?.let { l ->
                 // on a device skin the LED sits where the skin puts it; otherwise it stays above the screen, top centre
                 val spot = skinLayout?.led
@@ -2436,6 +2589,9 @@ open class VmActivity : ComponentActivity() {
                     DropdownMenuItem(text = { Text(stringResource(if (recOn) R.string.m_record_stop else R.string.m_record)) },
                         leadingIcon = { Icon(Icons.Rounded.Videocam, null) },
                         enabled = canCapture || recOn, onClick = { menu = false; toggleRecording() })
+                    if (externalAvailable || externalOn) DropdownMenuItem(text = { Text(stringResource(if (externalOn) R.string.x_ext_stop else R.string.x_ext_menu)) },
+                        leadingIcon = { Icon(Icons.Rounded.Cast, null) },
+                        enabled = canCapture || externalOn, onClick = { menu = false; if (externalOn) stopExternal(manual = true) else startExternal() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.m_save_logs)) }, leadingIcon = { Icon(Icons.Rounded.Download, null) },
                         onClick = { menu = false; saveLogs() })
                     DropdownMenuItem(text = { Text(stringResource(R.string.m_settings)) }, leadingIcon = { Icon(Icons.Rounded.Settings, null) },
@@ -2939,6 +3095,8 @@ open class VmActivity : ComponentActivity() {
     }
 
     companion object {
+        /** about 30 frames a second for the external display */
+        private const val EXTERNAL_FRAME_MS = 33L
         const val EXTRA_ID = "id"
         const val EXTRA_RECOVERY = "recovery"
         const val EXTRA_LOW_POWER = "low_power"

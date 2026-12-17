@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="as_vm_window">Ventana de la máquina</string>
+    <string name="x_pip">Imagen en imagen</string>
+    <string name="x_pip_sub">Al ir a Inicio desde una máquina en marcha, se reduce a una pequeña ventana flotante.</string>
+    <string name="x_ext">Pantalla externa</string>
+    <string name="x_ext_sub">Un monitor o televisor conectado muestra la máquina en marcha automáticamente. El móvil sigue siendo el mando.</string>
+    <string name="x_rumble">Vibración del mando</string>
+    <string name="x_rumble_sub">La vibración del teléfono emulado también hace vibrar los mandos conectados.</string>
+    <string name="x_ext_menu">Mostrar en pantalla externa</string>
+    <string name="x_ext_stop">Dejar de mostrar en pantalla externa</string>
+    <string name="x_ext_none">No hay ninguna pantalla externa conectada</string>
+    <string name="as_ported_row">Funciones: %1$s</string>
+</resources>

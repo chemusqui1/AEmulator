@@ -208,7 +208,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     /** ADB over the LAN, switched on from the VM menu */
     val adb = AdbServer(this)
     val input = InputService(paths, ::log)
-    private val vibration = VibrationBridge(ctx, paths, { settings.vibration }, ::log)
+    private val vibration = VibrationBridge(ctx, paths, { settings.vibration }, ::log, { app.aemu.AppPrefs.hostUiOptions(ctx).padRumble })
     private val battery = HostBatteryBridge(ctx, paths.root, img.api, settings.hostBattery,
         { everBooted && state == State.RUNNING && !stopping && !recoveryMode && !lowPowerBoot },
         { zygoteRestarts }, { command ->

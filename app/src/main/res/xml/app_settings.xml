@@ -34,6 +34,13 @@
             android:summary="@string/as_dynamic_sub" />
     </PreferenceCategory>
 
+    <!-- Added for OneAEmu, 2026-12-17: window features ported from AEmulator X -->
+    <PreferenceCategory android:key="cat_vm_window" android:title="@string/as_vm_window">
+        <SwitchPreferenceCompat android:key="pip" android:title="@string/x_pip" android:summary="@string/x_pip_sub" />
+        <SwitchPreferenceCompat android:key="external_display" android:title="@string/x_ext" android:summary="@string/x_ext_sub" />
+        <SwitchPreferenceCompat android:key="pad_rumble" android:title="@string/x_rumble" android:summary="@string/x_rumble_sub" />
+    </PreferenceCategory>
+
     <PreferenceCategory android:key="cat_defaults" android:title="@string/as_defaults"
         android:summary="@string/as_defaults_sub">
         <SwitchPreferenceCompat android:key="def_gpu" android:title="@string/vs_gpu" android:summary="@string/vs_gpu_sub" />

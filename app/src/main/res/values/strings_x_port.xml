@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu, 2026-12-17: picture-in-picture, external display and controller vibration, ported from AEmulator X -->
+<resources>
+    <string name="as_vm_window">Machine window</string>
+    <string name="x_pip">Picture-in-picture</string>
+    <string name="x_pip_sub">Going home from a running machine shrinks it into a small floating window.</string>
+    <string name="x_ext">External display</string>
+    <string name="x_ext_sub">A connected monitor or TV shows the running machine by itself. The phone stays the controller.</string>
+    <string name="x_rumble">Controller vibration</string>
+    <string name="x_rumble_sub">The emulated phone\'s vibration also drives connected game controllers.</string>
+    <string name="x_ext_menu">Show on external display</string>
+    <string name="x_ext_stop">Stop external display</string>
+    <string name="x_ext_none">No external display connected</string>
+    <string name="as_ported_row">Features: %1$s</string>
+</resources>

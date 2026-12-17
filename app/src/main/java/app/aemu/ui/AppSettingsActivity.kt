@@ -50,7 +50,8 @@ import kotlinx.coroutines.launch
 
 /** Modified for AEmulator Sunset on 2026-09-30: fork links and attribution.
  * Modified for AEmulator Plus on 2026-10-04: Plus links; Sunset and original credited as upstream.
- * Modified for OneAEmu on 2026-12-13: OneAEmu repository link; Plus credited as upstream. */
+ * Modified for OneAEmu on 2026-12-13: OneAEmu repository link; Plus credited as upstream.
+ * Modified for OneAEmu on 2026-12-17: AEmulator X link (ported features). */
 object Links {
     const val GITHUB = "https://github.com/chemusqui1/AEmulator"
     const val AUTHOR = "https://github.com/somerandomusernam2"
@@ -58,6 +59,8 @@ object Links {
     const val SUNSET = "https://github.com/drel4/AEmulator-Sunset"
     const val UPSTREAM = "https://github.com/uxazu/AEmulator"
     const val ORIGINAL = "https://t.me/istratiit_ech"
+    /** Added for OneAEmu, 2026-12-17: picture-in-picture, the external display and controller vibration come from AEmulator X */
+    const val AEMULATOR_X = "https://github.com/afonsocarolas/AEmulator-X"
 }
 
 /**
@@ -100,6 +103,9 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
         "builtin_browser" -> AppPrefs.builtinBrowser(ctx)
         "tablet_navbar_rotation" -> host().tabletNavbarRotation
         "cutout_barrier" -> host().cutoutBarrier
+        "pip" -> host().pictureInPicture
+        "external_display" -> host().externalDisplay
+        "pad_rumble" -> host().padRumble
         "dynamic" -> AppPrefs.dynamicColor(ctx)
         "def_gpu" -> defs().gpu
         "def_vulkan" -> defs().vulkan
@@ -119,6 +125,9 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
             "builtin_browser" -> AppPrefs.setBuiltinBrowser(ctx, value)
             "tablet_navbar_rotation" -> AppPrefs.setHostUiOptions(ctx, host().copy(tabletNavbarRotation = value))
             "cutout_barrier" -> AppPrefs.setHostUiOptions(ctx, host().copy(cutoutBarrier = value))
+            "pip" -> AppPrefs.setHostUiOptions(ctx, host().copy(pictureInPicture = value))
+            "external_display" -> AppPrefs.setHostUiOptions(ctx, host().copy(externalDisplay = value))
+            "pad_rumble" -> AppPrefs.setHostUiOptions(ctx, host().copy(padRumble = value))
             "dynamic" -> AppPrefs.setDynamicColor(ctx, value)
             "def_gpu" -> AppPrefs.setDefaults(ctx, defs().copy(gpu = value))
             "def_vulkan" -> AppPrefs.setDefaults(ctx, defs().copy(vulkan = value))
