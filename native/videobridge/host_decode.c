@@ -1,6 +1,7 @@
 /*
  * Host-side hardware video decoder, using the public Android NDK.
  * One private local connection carries one clear, 8-bit YUV420 decoder session.
+ * Changed for OneAEmu, 2026-12-17: several sessions at once, one thread each; a binder thread pool for Codec2.
  */
 #define _GNU_SOURCE
 #include "video_wire.h"
@@ -11,6 +12,7 @@
 #include <media/NdkMediaCodecStore.h>
 #include <dlfcn.h>
 #include <poll.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdio.h>
@@ -276,6 +278,38 @@ close:
     release_decoder(&decoder);
 }
 
+/* OneAEmu, 2026-12-17: each connection is served on its own thread, so a guest that decodes two videos at once (a player
+ * and a thumbnail, two players) is not kept waiting behind the first session; a session holds nothing shared. */
+struct session_start {
+    int fd;
+    pid_t parent;
+};
+
+static void *session_thread(void *arg) {
+    struct session_start start = *(struct session_start *)arg;
+    free(arg);
+    session(start.fd, start.parent);
+    close(start.fd);
+    return NULL;
+}
+
+static void start_session(int fd, pid_t parent) {
+    struct session_start *start = malloc(sizeof *start);
+    pthread_t thread;
+    pthread_attr_t attributes;
+    if (start) {
+        start->fd = fd;
+        start->parent = parent;
+        pthread_attr_init(&attributes);
+        pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
+        int created = pthread_create(&thread, &attributes, session_thread, start);
+        pthread_attr_destroy(&attributes);
+        if (created == 0) return;
+        free(start);
+    }
+    close(fd);
+}
+
 int main(int argc, char **argv) {
     struct sockaddr_un address = {.sun_family = AF_UNIX};
     if ((argc != 2 && argc != 3) || strlen(argv[1]) >= sizeof address.sun_path) {
@@ -292,6 +326,19 @@ int main(int argc, char **argv) {
         }
         parent = (pid_t)expected;
     }
+    /* OneAEmu, 2026-12-17: Codec2 hands the decoder its output buffers through binder callbacks into this process; with no
+     * binder thread pool (a plain executable has none) the hardware decoder takes the input and never returns a frame
+     * (logcat: "igba::allocate transaction failed", "Thread Pool max thread count is 0"). ABinderProcess_* are platform
+     * exports of libbinder_ndk.so that the NDK does not declare, so they are looked up. */
+    void *binder = dlopen("libbinder_ndk.so", RTLD_NOW | RTLD_LOCAL);
+    bool (*set_max_threads)(uint32_t) = binder ? (bool (*)(uint32_t))dlsym(binder, "ABinderProcess_setThreadPoolMaxThreadCount") : NULL;
+    void (*start_pool)(void) = binder ? (void (*)(void))dlsym(binder, "ABinderProcess_startThreadPool") : NULL;
+    if (!set_max_threads || !start_pool) {
+        fprintf(stderr, "video: no binder thread pool, Codec2 cannot return frames\n");
+        return 1;
+    }
+    set_max_threads(4);
+    start_pool();
     void *media = dlopen("libmediandk.so", RTLD_NOW | RTLD_LOCAL);
     if (!media) {
         fprintf(stderr, "video: could not load Android Media NDK\n");
@@ -316,7 +363,7 @@ int main(int argc, char **argv) {
         perror("video bind");
         return 1;
     }
-    if (listen(server, 1) != 0) {
+    if (listen(server, 8) != 0) {
         perror("video listen");
         unlink(address.sun_path);
         return 1;
@@ -335,9 +382,10 @@ int main(int argc, char **argv) {
         if (getsockopt(client, SOL_SOCKET, SO_PEERCRED, &peer, &length) == 0 && peer.uid == getuid() &&
             setsockopt(client, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout) == 0 &&
             setsockopt(client, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout) == 0) {
-            session(client, parent);
+            start_session(client, parent);
+        } else {
+            close(client);
         }
-        close(client);
     }
     close(server);
     unlink(address.sun_path);
