@@ -1,0 +1,66 @@
+package app.aemu.core
+
+import app.aemu.importer.CscPackage
+import org.junit.Assert.*
+import org.junit.Test
+
+class ImportAutoConfigTest {
+    @Test fun screenFollowsTheDensityUpTo1080p() {
+        ImportAutoConfig.nativeScreen(240, "phone")!!.let { assertEquals(listOf(480, 800, 240), listOf(it.width, it.height, it.density)) }
+        ImportAutoConfig.nativeScreen(320, null)!!.let { assertEquals(listOf(720, 1280, 320), listOf(it.width, it.height, it.density)) }
+        ImportAutoConfig.nativeScreen(480, null)!!.let { assertEquals(listOf(1080, 1920, 480), listOf(it.width, it.height, it.density)) }
+        // Galaxy S6: 1440x2560 at 640 dpi is capped at 1080p
+        ImportAutoConfig.nativeScreen(640, null)!!.let { assertEquals(listOf(1080, 1920, 480), listOf(it.width, it.height, it.density)) }
+        assertNull(ImportAutoConfig.nativeScreen(213, null))
+        assertNull(ImportAutoConfig.nativeScreen(240, "tablet"))
+        assertNull(ImportAutoConfig.nativeScreen(null, null))
+    }
+
+    @Test fun featuresIgnoreComments() {
+        val xml = "<permissions>\n<!-- <feature name=\"android.hardware.nfc\" /> -->\n<feature name=\"android.hardware.wifi\" />\n" +
+            "<feature name=\"android.hardware.location.gps\"/>\n</permissions>"
+        assertEquals(setOf("android.hardware.wifi", "android.hardware.location.gps"), ImportAutoConfig.featuresIn(xml))
+    }
+
+    @Test fun carriersComeFromCustomerXmlOncePerCode() {
+        val xml = """<CustomerData><GeneralInfo>
+            <NetworkInfo><MCCMNC>21407</MCCMNC><NetworkName>movistar</NetworkName></NetworkInfo>
+            <NetworkInfo><MCCMNC>21407</MCCMNC><NetworkName>other</NetworkName></NetworkInfo>
+            <NetworkInfo><MCCMNC>21401</MCCMNC><NetworkName>vodafone ES</NetworkName></NetworkInfo>
+            <NetworkInfo><MCCMNC>310260</MCCMNC><SPName>T-Mobile</SPName></NetworkInfo>
+            </GeneralInfo></CustomerData>"""
+        val c = ImportAutoConfig.carriers(xml)
+        assertEquals(listOf("movistar" to "21407", "vodafone ES" to "21401", "T-Mobile" to "310260"), c.map { it.operator to it.mcc + it.mnc })
+        assertEquals("07", c[0].mnc)
+    }
+
+    @Test fun salesCodesFromTheFileName() {
+        assertEquals(listOf("PHE"), CscImport.salesCodesIn("SAMFW.COM_GT-I8190_PHE_I8190XXANA2_fac.zip"))
+        assertEquals(listOf("TUR"), CscImport.salesCodesIn("TUR-S7560XXAMGA-20130723--www.SamSony.net--.zip"))
+        assertEquals(emptyList<String>(), CscImport.salesCodesIn("CSC_OXX_I8190OXXANB1_1516115_REV00_user_low_ship.tar.md5"))
+    }
+
+    @Test fun multiCscIsCutToOneCode() {
+        fun b(s: String) = s.toByteArray()
+        val files = linkedMapOf(
+            "system/csc/customer.xml" to b("cyo"), "system/csc/sales_code.dat" to b("CYO"),
+            "system/csc/CYO/system/csc/customer.xml" to b("cyo"), "system/csc/CYO/system/csc/sales_code.dat" to b("CYO"),
+            "system/csc/CYO/system/csc/others.xml" to b("<CountryISO>CY</CountryISO>"),
+            "system/csc/PHE/system/csc/customer.xml" to b("phe"), "system/csc/PHE/system/csc/sales_code.dat" to b("PHE"),
+            "system/csc/PHE/system/csc/others.xml" to b("<CountryISO>ES</CountryISO>"),
+            "system/csc/common/system/csc/language.xml" to b("lang"),
+        )
+        fun code(r: Map<String, ByteArray>) = String(r["system/csc/sales_code.dat"]!!)
+        assertEquals("PHE", code(CscPackage.pick(files, listOf("PHE"), null)))
+        assertEquals("PHE", code(CscPackage.pick(files, emptyList(), "ES")))
+        assertEquals("CYO", code(CscPackage.pick(files, listOf("XEF"), "FR")))
+        val r = CscPackage.pick(files, listOf("PHE"), null)
+        assertTrue(r.keys.none { it.contains("/PHE/") || it.contains("/CYO/") || it.contains("/common/") })
+        assertEquals("lang", String(r["system/csc/language.xml"]!!))
+        // asked: the suggested code comes first, the answer decides
+        var seen: List<String> = emptyList()
+        val asked = CscPackage.pick(files, listOf("PHE"), null) { labels -> seen = labels; 1 }
+        assertEquals(listOf("PHE", "CYO"), seen)
+        assertEquals("CYO", code(asked))
+    }
+}

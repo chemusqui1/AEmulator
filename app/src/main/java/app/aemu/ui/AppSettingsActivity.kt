@@ -113,6 +113,7 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
         "cap_logs" -> app.aemu.core.LogCap.enabled(ctx)
         "perf_gpu_frames" -> app.aemu.core.Perf32.gpuFrames(ctx)
         "import_space_check" -> AppPrefs.importSpaceCheck(ctx)
+        "import_auto_config" -> AppPrefs.importAutoConfig(ctx)
         "dynamic" -> AppPrefs.dynamicColor(ctx)
         "def_gpu" -> defs().gpu
         "def_vulkan" -> defs().vulkan
@@ -138,6 +139,7 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
             "cap_logs" -> app.aemu.core.LogCap.setEnabled(ctx, value)
             "perf_gpu_frames" -> app.aemu.core.Perf32.setGpuFrames(ctx, value)
             "import_space_check" -> AppPrefs.setImportSpaceCheck(ctx, value)
+            "import_auto_config" -> AppPrefs.setImportAutoConfig(ctx, value)
             "dynamic" -> AppPrefs.setDynamicColor(ctx, value)
             "def_gpu" -> AppPrefs.setDefaults(ctx, defs().copy(gpu = value))
             "def_vulkan" -> AppPrefs.setDefaults(ctx, defs().copy(vulkan = value))

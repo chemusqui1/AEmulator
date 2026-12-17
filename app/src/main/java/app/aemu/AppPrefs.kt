@@ -190,6 +190,10 @@ object AppPrefs {
     fun importSpaceCheck(ctx: Context): Boolean = sp(ctx).getBoolean("import_space_check", true)
     fun setImportSpaceCheck(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("import_space_check", v).apply()
 
+    /** OneAEmu (2026-12-18): a new import takes its screen, radios and SIMs from the firmware (see core.ImportAutoConfig). */
+    fun importAutoConfig(ctx: Context): Boolean = sp(ctx).getBoolean("import_auto_config", true)
+    fun setImportAutoConfig(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("import_auto_config", v).apply()
+
     fun builtinBrowser(ctx: Context): Boolean = sp(ctx).getBoolean("builtin_browser", true)
     fun setBuiltinBrowser(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("builtin_browser", v).apply()
 

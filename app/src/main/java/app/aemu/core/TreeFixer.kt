@@ -701,8 +701,12 @@ class TreeFixer(
      * the new one, or null to leave it. Returns the value written.
      */
     private fun cscFeature(tag: String, value: (String?) -> String?): String? = runCatching {
-        val f = File(root, "system/csc/feature.xml")
-        if (!f.exists() && File(root, "system/csc/others.xml").exists()) return null // the firmware's other list is read instead
+        // Modified for OneAEmu (2026-12-18): with no feature.xml the firmware reads its list from others.xml (a 4.x CSC, now
+        // imported with the firmware): the entry goes there, or the wizard skips would be lost
+        val f = File(root, "system/csc/feature.xml").let { fx ->
+            val others = File(root, "system/csc/others.xml")
+            if (!fx.exists() && others.isFile) others else fx
+        }
         val xml = if (f.isFile) f.readText() else
             "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<SamsungMobileFeature>\n  <FeatureSet>\n  </FeatureSet>\n</SamsungMobileFeature>\n"
         val m = Regex("<$tag>([^<]*)</$tag>").find(xml)

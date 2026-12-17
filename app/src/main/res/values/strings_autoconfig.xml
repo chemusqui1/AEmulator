@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu, 2026-12-18: a new import set up from the firmware (ImportAutoConfig) -->
+<resources>
+    <string name="ac_title">Import</string>
+    <string name="ac_auto">Set up from the firmware</string>
+    <string name="ac_auto_sub">A new machine takes the model\'s own screen (up to 1080p), its Wi-Fi, Bluetooth, GPS and NFC, its mobile network and a SIM of its carrier package (CSC). Off: the defaults of earlier versions.</string>
+    <string name="ac_dual_title">Dual SIM model</string>
+    <string name="ac_dual_text">%1$s takes two SIMs. Set up both (%2$s and %3$s) or only the first one? It can be changed later in the machine\'s settings.</string>
+    <string name="ac_dual_two">Two SIMs</string>
+    <string name="ac_dual_one">One SIM</string>
+</resources>

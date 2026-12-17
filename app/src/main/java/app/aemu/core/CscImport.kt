@@ -24,6 +24,17 @@ internal object CscImport {
         }
     }.getOrDefault(false)
 
+    private val CODE_TOKEN = Regex("(?<![A-Za-z0-9])[A-Z][A-Z0-9]{2}(?![A-Za-z0-9])")
+    private val NOT_CODES = setOf("COM", "ZIP", "TAR", "MD5", "FAC", "CSC", "OXX", "OXM", "OXA", "OXE")
+
+    /**
+     * Added for OneAEmu (2026-12-18): the sales codes a firmware file name gives ("SAMFW.COM_GT-I8190_PHE_I8190XXANA2_fac.zip" ->
+     * PHE, "TUR-S7560XXAMGA-....zip" -> TUR), to pick the set of a multi-CSC package (see [CscPackage.pick]). The multi-CSC names
+     * themselves (OXX ...) and file-name words are left out.
+     */
+    fun salesCodesIn(fileName: String): List<String> =
+        CODE_TOKEN.findAll(fileName.substringAfterLast('/')).map { it.value }.filter { it !in NOT_CODES }.distinct().toList()
+
     /** A real CSC is in place: sales_code.dat exists (the empty stub the app writes has none). */
     fun present(root: File) = File(root, "system/csc/sales_code.dat").isFile
 
@@ -60,7 +71,7 @@ internal object CscImport {
             val scratch = File(ctx.cacheDir, "csc-import-${System.nanoTime()}").apply { mkdirs() }
             try {
                 val files = (ctx.contentResolver.openInputStream(uri) ?: error("Cannot open the CSC file")).use {
-                    CscPackage.read(it, name, scratch)
+                    CscPackage.read(it, name, scratch, salesCodesIn(name), java.util.Locale.getDefault().country)
                 }
                 apply(paths.root, files)
                 ImageStore.save(ctx, old.copy(sizeBytes = ImageStore.du(paths.dir)))

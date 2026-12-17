@@ -46,6 +46,11 @@
         <SwitchPreferenceCompat android:key="perf_gpu_frames" android:title="@string/pf_gpu_frames" android:summary="@string/pf_gpu_frames_sub" />
     </PreferenceCategory>
 
+    <!-- Added for OneAEmu, 2026-12-18: a new import set up from the firmware (ImportAutoConfig) -->
+    <PreferenceCategory android:key="cat_import" android:title="@string/ac_title">
+        <SwitchPreferenceCompat android:key="import_auto_config" android:title="@string/ac_auto" android:summary="@string/ac_auto_sub" />
+    </PreferenceCategory>
+
     <!-- Added for OneAEmu, 2026-12-17: data guards ported from AEmulator CE -->
     <PreferenceCategory android:key="cat_data_guards" android:title="@string/dg_title">
         <SwitchPreferenceCompat android:key="cap_logs" android:title="@string/dg_cap_logs" android:summary="@string/dg_cap_logs_sub" />

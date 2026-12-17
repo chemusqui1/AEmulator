@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu, 2026-12-18: a new import set up from the firmware (ImportAutoConfig) -->
+<resources>
+    <string name="ac_title">Importación</string>
+    <string name="ac_auto">Configurar según el firmware</string>
+    <string name="ac_auto_sub">Una máquina nueva toma la pantalla del propio modelo (hasta 1080p), su Wi-Fi, Bluetooth, GPS y NFC, su red móvil y una SIM de su operadora (CSC). Desactivado: los valores de antes.</string>
+    <string name="ac_dual_title">Modelo dual SIM</string>
+    <string name="ac_dual_text">%1$s admite dos SIM. ¿Configurar las dos (%2$s y %3$s) o solo la primera? Se puede cambiar después en los ajustes de la máquina.</string>
+    <string name="ac_dual_two">Dos SIM</string>
+    <string name="ac_dual_one">Una SIM</string>
+</resources>

@@ -34,6 +34,8 @@ data class ImportState(
     val done: GuestImage? = null,
     /** Several images of one partition were found: the import waits for [LibraryModel.answerChoice]. */
     val choice: PartitionPrompt? = null,
+    /** OneAEmu (2026-12-18): a dual SIM firmware was imported; the question whether to set up both SIMs is shown for it. */
+    val dualSimAsk: GuestImage? = null,
 )
 
 class LibraryModel(app: Application) : AndroidViewModel(app) {
@@ -87,7 +89,8 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
                     mouse = d.mouse, keyboard = d.keyboard, keypad = d.keypad, spen = d.spen, gamepad = d.gamepad,
                     keepScreenOn = d.keepScreenOn, showLed = d.showLed))
                 if (img != raw) ImageStore.save(ctx, img)
-                _import.value = _import.value.copy(active = false, done = img, step = lctx.getString(R.string.import_ready), progress = 1f)
+                _import.value = _import.value.copy(active = false, done = img, step = lctx.getString(R.string.import_ready), progress = 1f,
+                    dualSimAsk = img.takeIf { it.settings.dualSim && app.aemu.AppPrefs.importAutoConfig(ctx) })
                 if (deleteWhenDone) uris.forEach { u -> if (u.scheme == "file") u.path?.let { java.io.File(it).delete() } }
             } catch (t: Throwable) {
                 _import.value = _import.value.copy(active = false, error = failureText(t))
@@ -179,6 +182,17 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
     fun rename(img: GuestImage, name: String) = update(img) { it.copy(name = name) }
 
     /** [name] is the new machine name from the settings sheet; null or blank keeps the current one. */
+    /** The answer to [ImportState.dualSimAsk]: [both] keeps the second SIM in, otherwise slot 2 stays empty (the RIL keeps two slots). */
+    fun answerDualSim(both: Boolean) {
+        val img = _import.value.dualSimAsk ?: return
+        _import.value = _import.value.copy(dualSimAsk = null)
+        if (both) return
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { ImageStore.update(getApplication(), img.id) { it.copy(settings = it.settings.copy(sim2 = it.settings.sim2.copy(present = false))) } }
+            refresh()
+        }
+    }
+
     fun updateSettings(img: GuestImage, s: VmSettings, name: String? = null) {
         runCatching {
             val off = File(VmPaths(getApplication(), img.id).bin, "folder-share.off")

@@ -579,6 +579,19 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
     imp.choice?.let { c ->
         PartitionChoiceDialog(c, onPick = model::answerChoice, onCancel = { model.answerChoice(PartitionChooser.CANCEL) })
     }
+    // OneAEmu (2026-12-18): a dual SIM model was imported with both SIMs in; one SIM leaves slot 2 empty
+    imp.dualSimAsk?.let { img ->
+        val sim1 = img.settings.sim.operator.ifBlank { "SIM 1" }
+        val sim2 = img.settings.sim2.operator.ifBlank { "SIM 2" }
+        if (LocalSeslHost.current) SeslDialog(title = stringResource(R.string.ac_dual_title), message = stringResource(R.string.ac_dual_text, img.name, sim1, sim2),
+            positive = stringResource(R.string.ac_dual_two), negative = stringResource(R.string.ac_dual_one), cancelable = false,
+            onPositive = { model.answerDualSim(true) }, onNegative = { model.answerDualSim(false) }, onDismiss = { model.answerDualSim(true) })
+        else AlertDialog(onDismissRequest = {},
+            title = { Text(stringResource(R.string.ac_dual_title)) },
+            text = { Text(stringResource(R.string.ac_dual_text, img.name, sim1, sim2)) },
+            confirmButton = { Button(onClick = { model.answerDualSim(true) }) { Text(stringResource(R.string.ac_dual_two)) } },
+            dismissButton = { TextButton(onClick = { model.answerDualSim(false) }) { Text(stringResource(R.string.ac_dual_one)) } })
+    }
     val sesl = LocalSeslHost.current
     if (sesl) resetFor?.let { img ->
         SeslDialog(title = stringResource(R.string.reset_title, img.name), message = stringResource(R.string.reset_text),

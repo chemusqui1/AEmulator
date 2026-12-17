@@ -151,7 +151,12 @@ class Analyzer(private val ctx: Context, private val paths: VmPaths, private val
         val dualSimFw = ((all["ro.multisim.simslotcount"]?.trim()?.toIntOrNull() ?: 1) >= 2 ||
             all["persist.radio.multisim.config"]?.trim()?.lowercase() in setOf("dsds", "dsda", "tsts")) &&
             app.aemu.core.RilStub.secondSlotSupported(api)
-        val settings = bannerSettings.copy(guestNavBar = skin == "Desktop", dualSim = dualSimFw)
+        val plainSettings = bannerSettings.copy(guestNavBar = skin == "Desktop", dualSim = dualSimFw)
+        // Added for OneAEmu (2026-12-18): the model's own screen (up to 1080p), its radios and the SIMs of its CSC
+        val settings = if (!legacy && api >= 14 && app.aemu.AppPrefs.importAutoConfig(ctx)) runCatching {
+            app.aemu.core.ImportAutoConfig.apply(plainSettings, root, all["ro.sf.lcd_density"]?.trim()?.toIntOrNull(),
+                all["ro.build.characteristics"], host.second, all, api)
+        }.getOrDefault(plainSettings) else plainSettings
 
         writePropsTemplate(deflt, build, api, engine, rc.setprops, arch, buildWins)
 

@@ -182,7 +182,7 @@ class Importer(
             throw LocalizedIOException("system partition was not imported (no system/framework)", R.string.imp_no_android_system_partition_found_in)
         }
         finishTree()
-        applyPendingCsc()
+        applyPendingCsc(name)
         // Samsung stock apps that are links into /preload: say at once if that partition did not come with the package
         runCatching { PreloadLinks.describe(PreloadLinks.scan(root)) }.getOrNull()?.let { log("preload: $it") }
         if (recovery == null) runCatching { rebuildRecoveryFromBoot() }.onFailure { log("recovery: rebuild from boot failed (${it.message}), skipped") }
@@ -991,13 +991,20 @@ class Importer(
     }
 
     /** Installs the CSC package found in the firmware into /system/csc. Anything but Samsung firmware ignores it silently. */
-    private fun applyPendingCsc() {
+    private fun applyPendingCsc(sourceName: String) {
         val f = pendingCsc ?: return
         pendingCsc = null
         if (!CscImport.isSamsung(root)) return
         val scratch = File(tmp, "csc-${System.nanoTime()}").apply { mkdirs() }
         try {
-            val csc = f.inputStream().use { CscPackage.read(it, f.name, scratch) }
+            // a multi-CSC package (OXX ...) is cut down to the sales code the firmware file names (SAMFW.COM_GT-I8190_PHE_...),
+            // else to one of the phone's country; with a screen to ask on, the person picks among the codes (that one first)
+            val csc = f.inputStream().use {
+                CscPackage.read(it, f.name, scratch, CscImport.salesCodesIn(sourceName), java.util.Locale.getDefault().country,
+                    chooser?.let { c -> { labels ->
+                        c.choose(PartitionPrompt("CSC", 1, 1, labels)).also { if (it == PartitionChooser.CANCEL) { cancelled = true; throw IOException("cancelled") } }
+                    } })
+            }
             val n = CscImport.apply(root, csc)
             log("csc: $n files from ${f.name} installed into /system/csc")
         } catch (t: Throwable) {
@@ -3240,6 +3247,9 @@ class Importer(
                     finally { t.delete() }
                 }
                 CscPackage.isCscContainer(base) && e.isFile && e.size > 0 && !inSystemDump(n) -> takeCsc(tar.nonClosing(), base)
+                // Added for OneAEmu (2026-12-18): the single HOME tar of a combined Samsung firmware (and an Odin tar of a CSC put in
+                // as a loose file) carries cache.img(.ext4), whose recovery/sec_csc.zip is the CSC; kept aside like a CSC package
+                CscPackage.isCacheImage(base) && e.isFile && e.size in 1..(512L shl 20) && '/' !in n -> takeCsc(tar.nonClosing(), base)
                 isOemName(base.replace(Regex("(?i)\\.lz4$"), ""), bare) && e.isFile && !inSystemDump(n) -> {
                     val t = spill(maybeLz4(tar, base), base)
                     try { FileChannel.open(t.toPath(), StandardOpenOption.READ).use { c -> importOem(ChannelSource(c)) } } finally { t.delete() }
