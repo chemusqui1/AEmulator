@@ -585,7 +585,7 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
             positive = stringResource(R.string.reset_data), negative = stringResource(R.string.cancel), destructive = true,
             onPositive = {
                 resetFor = null
-                if (model.vmRunning()) android.widget.Toast.makeText(ctx, R.string.reset_running, android.widget.Toast.LENGTH_LONG).show()
+                if (model.vmRunning(img)) android.widget.Toast.makeText(ctx, R.string.reset_running, android.widget.Toast.LENGTH_LONG).show()
                 else model.resetData(img)
             }, onDismiss = { resetFor = null })
     } else resetFor?.let { img ->
@@ -596,7 +596,7 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
             text = { Text(stringResource(R.string.reset_text)) },
             confirmButton = { Button(onClick = {
                 resetFor = null
-                if (model.vmRunning()) android.widget.Toast.makeText(ctx, R.string.reset_running, android.widget.Toast.LENGTH_LONG).show()
+                if (model.vmRunning(img)) android.widget.Toast.makeText(ctx, R.string.reset_running, android.widget.Toast.LENGTH_LONG).show()
                 else model.resetData(img)
             }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.reset_data)) } },
             dismissButton = { TextButton(onClick = { resetFor = null }) { Text(stringResource(R.string.cancel)) } },
@@ -606,14 +606,22 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
         SeslDialog(title = stringResource(R.string.delete_title, img.name),
             message = stringResource(R.string.delete_text, Formatter.formatShortFileSize(ctx, img.sizeBytes)),
             positive = stringResource(R.string.delete), negative = stringResource(R.string.cancel), destructive = true,
-            onPositive = { model.delete(img); deleteFor = null }, onDismiss = { deleteFor = null })
+            onPositive = {
+                deleteFor = null
+                if (model.vmRunning(img)) android.widget.Toast.makeText(ctx, R.string.reset_running, android.widget.Toast.LENGTH_LONG).show()
+                else model.delete(img)
+            }, onDismiss = { deleteFor = null })
     } else deleteFor?.let { img ->
         AlertDialog(
             onDismissRequest = { deleteFor = null },
             icon = { Icon(Icons.Rounded.Delete, null) },
             title = { Text(stringResource(R.string.delete_title, img.name)) },
             text = { Text(stringResource(R.string.delete_text, Formatter.formatShortFileSize(ctx, img.sizeBytes))) },
-            confirmButton = { Button(onClick = { model.delete(img); deleteFor = null },
+            confirmButton = { Button(onClick = {
+                deleteFor = null
+                if (model.vmRunning(img)) android.widget.Toast.makeText(ctx, R.string.reset_running, android.widget.Toast.LENGTH_LONG).show()
+                else model.delete(img)
+            },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text(stringResource(R.string.delete)) } },
             dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(stringResource(R.string.cancel)) } },
         )

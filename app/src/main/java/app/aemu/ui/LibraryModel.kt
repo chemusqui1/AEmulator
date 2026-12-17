@@ -151,6 +151,16 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
     /** A machine is running (each lives in a process of its own, see VmSlots); its files must not be changed under it. */
     fun vmRunning(): Boolean = app.aemu.core.VmSlots.anyAlive(getApplication<Application>())
 
+    /**
+     * Whether [img] itself is running, so that its files must not be wiped under it while another machine may go on.
+     * A live slot whose owner is unknown could be this machine too: it counts as running.
+     * Ported from AEmulator CE (ylh440104), which kept a pid marker per image; here the slot owners already say it.
+     */
+    fun vmRunning(img: GuestImage): Boolean {
+        val snap = app.aemu.core.VmSlots.snapshot(getApplication<Application>())
+        return snap.slotOf(img.id) != null || snap.occupied.any { it !in snap.owner }
+    }
+
     fun resetData(img: GuestImage) {
         viewModelScope.launch(Dispatchers.IO) {
             ImageStore.resetData(getApplication(), img.id)
