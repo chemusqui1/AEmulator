@@ -471,6 +471,8 @@ class TreeFixer(
         audioPolicy()
         audioOpenSlot()
         seedSamsungCsc()
+        samsungWizardSkips()
+        myScriptPreloadIndex()
         qemuAudioPolicy()
         engineAudioEffects()
         qtaguid()
@@ -620,7 +622,12 @@ class TreeFixer(
         val noDefault = img.api >= 16 && engine == Engine.KK && img.arch == GuestArch.ARM &&
             !File(root, "system/lib/hw/audio_policy.default.so").exists() &&
             !File(root, "system/.aemu-parked/system#lib#hw#audio_policy.default.so").exists()
-        if (img.api >= 16 && !samsungJb && !noDefault) return
+        // Modified for OneAEmu (2026-12-17): Samsung 4.3/4.4 too. The GT-I9505 4.4.2 AudioFlinger (CAF, direct track) calls
+        // the same Samsung-only policy slot (+0x7c, keys -> char*) right after start; the generic audio_policy.default.so
+        // has nothing there and mediaserver died with PC=0 on every start (zygote 137). The board's own
+        // audio_policy.msm8960.so fills it and the guest reaches the setup wizard with it.
+        val samsungKk = img.api in 18..20 && engine == Engine.KK && img.arch == GuestArch.ARM && isSamsungFirmware()
+        if (img.api >= 16 && !samsungJb && !noDefault && !samsungKk) return
         runCatching {
             val af = File(root, "system/lib/libaudioflinger.so")
             val marker = "getParamFromPolicy".toByteArray(Charsets.ISO_8859_1)
@@ -631,7 +638,7 @@ class TreeFixer(
                 }
                 return false
             }
-            if (!samsungJb && !noDefault && (!af.isFile || !has(af.readBytes()))) return
+            if (!samsungJb && !noDefault && !samsungKk && (!af.isFile || !has(af.readBytes()))) return
             val parkedDir = File(root, "system/.aemu-parked")
             val hw = File(root, "system/lib/hw")
             val candidates = (parkedDir.listFiles()?.filter { it.name.startsWith("system#lib#hw#audio_policy.") && it.name.endsWith(".so") && !it.name.endsWith("#audio_policy.default.so") } ?: emptyList()) +
@@ -645,7 +652,7 @@ class TreeFixer(
             dst.writeBytes(bytes)
             dst.setReadable(true, false)
             dst.setExecutable(true, false)
-            if (samsungJb) { // forget the stand-ins that were tried instead: GuestVm.swapAudioPolicy must not put the generic policy back
+            if (samsungJb || samsungKk) { // forget the stand-ins that were tried instead: GuestVm.swapAudioPolicy must not put the generic policy back
                 for (n in listOf("system#lib#hw#audio_policy.default.so", "audio-aosp-failed", "audio-rom-wrap", "audio-rom-failed", "audio_policy.aosp-bad"))
                     File(parkedDir, n).delete()
                 for (n in listOf("libaemu_apaosp.so", "libaemu_approm.so")) File(root, "system/lib/$n").delete()
@@ -660,6 +667,59 @@ class TreeFixer(
      * a NullPointerException in Application.onCreate, instantly on every launch. An empty but well-formed file is enough
      * for the parser to find "no carrier overrides".
      */
+    /**
+     * Samsung 4.x setup wizard (SecSetupWizard2013, Galaxy S5 4.4.2): after "Google y su ubicación" it starts the Google
+     * sign-in (com.google.android.gsf.login/.NameActivity), which disableLegacyGoogleLogin() switches off because Google
+     * closed those old sign-in protocols. The wizard then gets ActivityNotFoundException and "Siguiente" does nothing:
+     * the wizard can never be finished. Next come the Samsung account and Reactivation lock (FRP) steps, which need
+     * Samsung's servers. The firmware's own carrier feature list (CscFeature, /system/csc/feature.xml, from the CSC
+     * partition the importer skips) names steps to leave out: CscFeature_Setting_SkipStepsDuringSamsungSetupWizard.
+     * Those three are put there (added to the list when the firmware ships one).
+     */
+    private fun samsungWizardSkips() {
+        if (img.api !in 16..20 || !isSamsungFirmware()) return
+        runCatching {
+            val tag = "CscFeature_Setting_SkipStepsDuringSamsungSetupWizard"
+            val want = listOf("GoogleAccount", "SamsungAccount", "Reactivationlock")
+            val f = File(root, "system/csc/feature.xml")
+            if (!f.exists() && File(root, "system/csc/others.xml").exists()) return // the firmware's other list is read instead
+            val xml = if (f.isFile) f.readText() else
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<SamsungMobileFeature>\n  <FeatureSet>\n  </FeatureSet>\n</SamsungMobileFeature>\n"
+            val m = Regex("<$tag>([^<]*)</$tag>").find(xml)
+            val have = m?.groupValues?.get(1)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+            if (want.all { it in have }) return
+            val value = (have + want.filter { it !in have }).joinToString(",")
+            val out = when {
+                m != null -> xml.replaceRange(m.range, "<$tag>$value</$tag>")
+                xml.contains("</FeatureSet>") -> xml.replace("</FeatureSet>", "  <$tag>$value</$tag>\n  </FeatureSet>")
+                else -> return
+            }
+            f.parentFile?.mkdirs()
+            f.writeText(out)
+            f.setReadable(true, false)
+            f.parentFile?.setReadable(true, false); f.parentFile?.setExecutable(true, false)
+            log("csc: setup wizard leaves out ${want.joinToString()} ($tag)")
+        }.onFailure { log("csc: cannot write feature.xml: ${it.message}") }
+    }
+
+    /**
+     * Samsung keyboard handwriting (MyScript / Vision Objects ResourceManager, Galaxy S4 GT-I9505 4.4.2): the preloaded
+     * engine in /system/VODB is described by VODB/resources.txt (version, then the language packs). This firmware ships
+     * VODB/lib without that file: the version is then null, DataStorageProvider.buildEngineCache() calls toString() on
+     * it, and the Samsung keyboard dies in onCreate on every start ("Teclado Samsung se ha detenido"), so nothing can be
+     * typed. An index with a low version and no language packs is written; a downloaded pack, being newer, wins.
+     */
+    private fun myScriptPreloadIndex() {
+        runCatching {
+            val dir = File(root, "system/VODB")
+            val f = File(dir, "resources.txt")
+            if (!File(dir, "lib/files.txt").isFile || f.exists()) return
+            f.writeText("1.0.0.0\n0\n")
+            f.setReadable(true, false)
+            log("keyboard: /system/VODB had no resources.txt (Samsung keyboard crashed), wrote an empty index")
+        }.onFailure { log("keyboard: cannot write VODB/resources.txt: ${it.message}") }
+    }
+
     private fun seedSamsungCsc() {
         runCatching {
             val samsung = isSamsungFirmware()
@@ -7361,6 +7421,27 @@ class TreeFixer(
                 }
             }
         }
+        // Added 2026-12-17: TIMA's one-time-password client (Galaxy S5 6.0.1). otp_init() asks servicemanager for the TIMA
+        // OTP server, which only runs with TrustZone, and calls through the null proxy: system_server died with SIGSEGV
+        // in libtlcotp.so (zygote 137). Only its otp_* entry points answer 0; the binder interface class is left alone.
+        for (dir in listOf("system/lib", "vendor/lib")) {
+            val f = File(root, "$dir/libtlcotp.so")
+            if (!f.isFile) continue
+            backupOnce(f, File(root, "system/.aemu-parked/${dir.replace('/', '#')}#${f.name}"))
+            val n = ElfPatch.returnZeroMatching(f, includeSymtab = true) { it.contains("otp_") }
+            if (n > 0) { count += n; log("samsung: patched $dir/libtlcotp.so ($n otp_* func.)") }
+        }
+        // Added 2026-12-17: Reactivation lock (Galaxy S5 4.4.2). libterrier asks the act_lock trustlet for the lock flags;
+        // without TrustZone it cannot load it and answers -1, which the setup wizard reads as "this phone was reset
+        // abnormally": the Samsung account sign-in it then demands cannot be passed or skipped. Its get*Flag JNI entry
+        // points (required-auth, lock, boot, service) answer 0, the flags of a phone that was never locked.
+        for (dir in listOf("system/lib", "vendor/lib")) {
+            val f = File(root, "$dir/libterrier.so")
+            if (!f.isFile) continue
+            backupOnce(f, File(root, "system/.aemu-parked/${dir.replace('/', '#')}#${f.name}"))
+            val n = ElfPatch.returnZeroMatching(f, includeSymtab = true) { it.startsWith("Java_") && Regex("_get[A-Za-z]*Flag$").containsMatchIn(it) }
+            if (n > 0) { count += n; log("samsung: patched $dir/libterrier.so ($n reactivation lock flag readers)") }
+        }
         if (count > 0) log("samsung: $count functions neutralized across TLC/TIMA/MDFPP libraries")
     }.onFailure { log("samsung: TLC guard failed: ${it.message}") }
 
@@ -8131,6 +8212,13 @@ class TreeFixer(
      * cpufreq ones): state, functions, enable, bcdUSB, usb30en, ss_host_available, f_mass_storage/lun/file, f_rndis/ethaddr,
      * f_audio_source/pcm. Only a firmware whose services carry that exact message gets them.
      */
+    private fun zipDexContains(jar: File, text: String): Boolean = runCatching {
+        java.util.zip.ZipFile(jar).use { z ->
+            z.entries().asSequence().filter { it.name.matches(Regex("classes\\d*\\.dex")) && it.size in 1..(96L shl 20) }
+                .any { e -> z.getInputStream(e).use { String(it.readBytes(), Charsets.ISO_8859_1).contains(text) } }
+        }
+    }.getOrDefault(false)
+
     private fun samsungUsbGadgetNodes() {
         if (engine != Engine.KK || img.api !in 21..25 || LegacyFirmware.isLegacyLayout(root)) return
         val needle = "USB Device Not Supported while trying to start UsbHostRestrictor"
@@ -8138,7 +8226,9 @@ class TreeFixer(
         val wanted = runCatching {
             carriers.any { rel ->
                 val f = File(root, rel)
-                f.isFile && f.length() < (160L shl 20) && String(f.readBytes(), Charsets.ISO_8859_1).contains(needle)
+                f.isFile && f.length() < (160L shl 20) && (String(f.readBytes(), Charsets.ISO_8859_1).contains(needle) ||
+                    // a deodexed firmware (Galaxy S5 6.0.1) keeps the code compressed in the jar's classes.dex
+                    (rel.endsWith(".jar") && zipDexContains(f, needle)))
             }
         }.getOrDefault(false)
         if (!wanted) return
@@ -8390,6 +8480,27 @@ class TreeFixer(
         log("legacy power: /sys/android_power has ${dir.list()?.size ?: 0} nodes (${names.joinToString(",")})")
     }.onFailure { log("legacy power: cannot make the /sys/android_power nodes: ${it.message}") }
 
+    /**
+     * Samsung's infrared HAL of the Galaxy S5 (5.0 and 6.0.1: consumerir.default.so, "Try to use F Chip") only loads where
+     * its sysfs node /sys/class/sec/sec_ir/ir_send exists. Without it ConsumerIrService finds the feature declared and no
+     * HAL ("FEATURE_CONSUMER_IR present, but no IR HAL loaded!"), the window manager is never made and system_server dies
+     * on every start (zygote 137). The node is a plain writable file here: patterns sent to it go nowhere, as on a phone
+     * with nothing in front of the emitter. The feature stays declared, which 6.0 needs once the HAL loads.
+     */
+    private fun samsungIrNode() = runCatching {
+        val node = "/sys/class/sec/sec_ir/ir_send"
+        val hal = listOf("system/lib/hw", "vendor/lib/hw").map { File(root, "$it/consumerir.default.so") }.firstOrNull { it.isFile } ?: return@runCatching
+        if (!contains(hal, node)) return@runCatching
+        val f = File(root, node.removePrefix("/"))
+        if (!f.isFile) {
+            f.parentFile?.mkdirs()
+            f.writeText("")
+            log("ir: Samsung IR HAL wants $node, made as an empty writable file")
+        }
+        run { var d: File? = f.parentFile; while (d != null && d != root && d.path.startsWith(root.path)) { d.setReadable(true, false); d.setExecutable(true, false); d = d.parentFile } }
+        f.setReadable(true, false); f.setWritable(true, false)
+    }.onFailure { log("ir: cannot create the Samsung IR node: ${it.message}") }
+
     private fun makeSysNodes() {
         // Modified for AEmulator Plus (2026-11-19): the core count and every cpufreq table come from the chip the VM reports
         // (see [SocProfiles]); they were the phone's own core count next to one fixed 384..1512 MHz table for cpu0 only.
@@ -8436,6 +8547,7 @@ class TreeFixer(
             File(cpu, n).let { if (!it.isFile || it.readText().trim() != v) it.writeText(v + "\n") }
         }
         socNodes()
+        samsungIrNode()
         storageNodes()
         sdNodes()
         // Dalvik's NetworkInterface.getByName() reads these files; without them the open falls through to the host's
@@ -8616,6 +8728,7 @@ class TreeFixer(
         settingsCpuinfoRedirect()
         cpuinfoAlias()
         launcherProximityGuard()
+        samsungWifiGuard()
         systemWatchdogGuard()
         keyguardSecureGuard()
         mtkNativeCheckGuard()
@@ -9112,6 +9225,23 @@ class TreeFixer(
             }
         }
     }.onFailure { log("launcher: proximity guard failed: ${it.message}") }
+
+    /** Samsung 4.4: Download booster and the Wi-Fi watchdog kill system_server once Wi-Fi is up ([DexMethodStub]). */
+    private fun samsungWifiGuard() = runCatching {
+        if (img.api > 20 || !isSamsungFirmware()) return@runCatching
+        for ((jar, stub, what) in listOf(
+            Triple("services", DexMethodStub.SMART_BONDING, "Download booster receiver switched off"),
+            Triple("framework", DexMethodStub.WIFI_WATCHDOG, "Wi-Fi watchdog switched off"),
+        )) {
+            val f = File(root, "system/framework/$jar.odex")
+            if (!f.isFile) continue
+            val d = f.readBytes()
+            if (DexMethodStub.apply(d, stub) == DexMethodStub.PATCHED) {
+                f.setWritable(true, true); f.writeBytes(d)
+                log("wifi: $what (it crashed system_server on the framework's Wi-Fi without BSSID)")
+            }
+        }
+    }.onFailure { log("wifi: Samsung Wi-Fi guard failed: ${it.message}") }
 
     /**
      * Eclair/Froyo libRS: Allocation::uploadToTexture() aborts (null write, SIGSEGV) when glGenTextures() gives no id, i.e.
@@ -10195,14 +10325,20 @@ val db = settingsDb()
         var xml = runCatching { f.readText() }.getOrNull() ?: return
         var changed = false
         for (p in targets) {
+            // Added for OneAEmu (2026-12-17): on 4.4 the Google sign-in is also blocked (hidden), not only disabled. Samsung's
+            // 4.4 setup wizard (Galaxy S5 G900F) decides whether its "google_name_setup" step exists with
+            // getApplicationInfo(), which still answers for a disabled package: it then started the missing NameActivity,
+            // got ActivityNotFoundException and "Siguiente" did nothing for ever. A blocked package is not found, and the
+            // wizard leaves the step out. "blocked" exists on 4.4 only (5.0 calls it "hidden").
+            val block = img.api == 19 && p == "com.google.android.gsf.login"
             val open = Regex("<pkg name=\"${Regex.escape(p)}\"([^>]*?)(/?)>")
             val m = open.find(xml)
             if (m == null) {
-                xml = xml.replace("</package-restrictions>", "    <pkg name=\"$p\" enabled=\"2\" />\n</package-restrictions>")
+                xml = xml.replace("</package-restrictions>", "    <pkg name=\"$p\"${if (block) " blocked=\"true\"" else ""} enabled=\"2\" />\n</package-restrictions>")
                 changed = true
-            } else if (!m.groupValues[1].contains("enabled=\"2\"")) {
-                val attrs = m.groupValues[1].replace(Regex(" enabled=\"\\d\""), "")
-                xml = xml.replaceRange(m.range, "<pkg name=\"$p\"$attrs enabled=\"2\"${m.groupValues[2]}>")
+            } else if (!m.groupValues[1].contains("enabled=\"2\"") || (block && !m.groupValues[1].contains("blocked=\"true\""))) {
+                val attrs = m.groupValues[1].replace(Regex(" enabled=\"\\d\""), "").replace(Regex(" blocked=\"\\w+\""), "")
+                xml = xml.replaceRange(m.range, "<pkg name=\"$p\"$attrs${if (block) " blocked=\"true\"" else ""} enabled=\"2\"${m.groupValues[2]}>")
                 changed = true
             }
         }
