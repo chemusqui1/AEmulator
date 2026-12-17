@@ -204,6 +204,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         // x86 without a GL bridge: only the ES 1 software renderer exists, so apps must not be told ES 2 is there
         // (libEGL sets qemu.gles=2 on its own; see PropService.pinned)
         if (img.arch != GuestArch.ARM && !settings.gpu) it.pinned = setOf("qemu.gles")
+        // 4.4 reads property serials only in the trie layout (see PropService.trie)
+        it.trie = img.arch == GuestArch.ARM && img.api in 19..20
     }
     /** ADB over the LAN, switched on from the VM menu */
     val adb = AdbServer(this)
@@ -3806,7 +3808,18 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         }
         val def = plan.firstOrNull { it.name == svc } ?: InitPlan.optional(svc, img, paths.root) ?: InitPlan.childZygote(svc, paths.root)
         if (svc in BootMediaServices.SOUND_SERVICES && start && (bootDoneAt != 0L || synchronized(procs) { procs[svc]?.isAlive == true })) return
-        if (def == null) { log("ctl.${if (start) "start" else "stop"} $svc: no such service"); return }
+        // Modified for OneAEmu, 2026-12-17: a service that is not there is reported as stopped, as init does for one that died.
+        // libhardware_legacy's wifi_start_supplicant() polls init.svc.p2p_supplicant for 20 s and wifi_stop_supplicant() for 5 s
+        // more, and only a fresh "stopped" ends the wait early. On the Galaxy J1 (SM-J100H, 4.4.4) Knox's WifiPolicy held its
+        // lock across a WifiStateMachine call during those 25 s and system_server's main thread waited on that lock, so the
+        // wallpaper service never connected: WindowManager kept the boot animation up until its 30 s boot timeout.
+        if (def == null) {
+            log("ctl.${if (start) "start" else "stop"} $svc: no such service")
+            // ("name:arguments" is a start with arguments: init reports the service by its name alone)
+            svc.substringBefore(':').takeIf { n -> n.isNotEmpty() && n.all { it.isLetterOrDigit() || it in "_-." } }
+                ?.let { props.put("init.svc.$it", "stopped") }
+            return
+        }
         if (svc in BootMediaServices.SOUND_SERVICES) {
             if (start) { startBootSoundWhenAudioUp(def); return }
             bootSoundPending.remove(svc)

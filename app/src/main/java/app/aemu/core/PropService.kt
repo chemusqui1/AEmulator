@@ -77,11 +77,12 @@ class PropService(private val paths: VmPaths, private val log: (String) -> Unit)
         // (a larger area for a kernel that asks for one: the C library maps the file whole, whatever its length)
         if (f.length() < size) runCatching { java.io.RandomAccessFile(f, "rw").use { it.setLength(size.toLong()) } }
         rootOwned(f)
-        val a = PropArea.open(f)
+        var a = PropArea.open(f)
         if (a == null) {
             log("props: area not recognized")
             return false
         }
+        if (trie && a is PropAreaV1 && a.nameMax == LibcPropLayout.CLASSIC_NAME_MAX) a = toTrie(a, f, size) ?: return false
         area = a
         val pd = File(paths.root, "data/property").apply { mkdirs() }
         var n = 0
@@ -96,6 +97,30 @@ class PropService(private val paths: VmPaths, private val log: (String) -> Unit)
         writes = 0; rejects = 0
         log("props: ${a.count} entries, ${a.room()} free" + if (n > 0) ", saved persist.* $n" else "")
         return true
+    }
+
+    /**
+     * Added for OneAEmu, 2026-12-17: the area is built in the 4.4 trie layout (the one 8.0+ also uses) instead of the 1.0-4.3 flat one.
+     * A 4.4 C library reads a flat area in its compatibility mode, but __system_property_serial() has no such mode: it takes the
+     * first four bytes of the record, which there are the start of the name ("init" for every init.svc.*), so a serial never
+     * changed. libhardware_legacy's wifi_start_supplicant() waits for a new serial on init.svc.p2p_supplicant before it believes
+     * "stopped" and so waited its whole 20 s; on the Galaxy J1 (SM-J100H) that held system_server's main thread (Knox WifiPolicy)
+     * and the boot animation stayed 30 s too long. Set by GuestVm for ARM guests of Android 4.4.
+     */
+    @Volatile var trie = false
+
+    /** rewrites the flat area [a] of file [f] as a trie area with the same properties */
+    private fun toTrie(a: PropAreaV1, f: File, size: Int): PropArea? {
+        val entries = a.all()
+        a.close()
+        return runCatching {
+            val t = PropArea.create(f, api = 26)
+            if (f.length() < size) java.io.RandomAccessFile(f, "rw").use { it.setLength(size.toLong()) }
+            rootOwned(f)
+            val dropped = entries.count { (k, v) -> !t.put(k, v) }
+            if (dropped > 0) log("props: $dropped entries did not fit the 4.4 layout")
+            t
+        }.getOrElse { log("props: 4.4 layout failed: $it"); null }
     }
 
     fun serve(): Boolean {
