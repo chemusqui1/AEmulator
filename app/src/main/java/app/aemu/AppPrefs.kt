@@ -186,6 +186,10 @@ object AppPrefs {
      * Built-in file browser (plain file access, sorting by name / date / size, several files at once) instead of the
      * system's document picker. On by default; the browser itself offers the system picker as a way out.
      */
+    /** Added for OneAEmu, 2026-12-17 (data guards from AEmulator CE): refuse an import that clearly will not fit. */
+    fun importSpaceCheck(ctx: Context): Boolean = sp(ctx).getBoolean("import_space_check", true)
+    fun setImportSpaceCheck(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("import_space_check", v).apply()
+
     fun builtinBrowser(ctx: Context): Boolean = sp(ctx).getBoolean("builtin_browser", true)
     fun setBuiltinBrowser(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("builtin_browser", v).apply()
 

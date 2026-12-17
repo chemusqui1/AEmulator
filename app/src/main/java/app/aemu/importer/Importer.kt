@@ -140,6 +140,7 @@ class Importer(
         val plan = if (ordered.size > 1) planSafely { planLooseFiles(ordered) } else null
         val kept = ordered.withIndex().filter { (i, _) -> plan == null || i.toString() !in plan.skip }
         val name = kept.first().value.name
+        checkFreeSpace(kept.map { it.value })
         val id = ImageStore.newId(ctx)
         paths = VmPaths(ctx, id)
         root = paths.root
@@ -267,6 +268,22 @@ class Importer(
                 android.os.ParcelFileDescriptor.AutoCloseInputStream(open(m)).use(block)
         }
         return planPartitionChoices(members, reader, null, false)
+    }
+
+    /**
+     * Ported from AEmulator CE (ylh440104): a firmware unpacks to about one and a half times its packed size (the
+     * system image, the ramdisk, the recovery), and an import that runs out of room halfway only stops after minutes
+     * of work. With clearly less room than that it is refused before anything is written. A size the provider does not
+     * tell counts as nothing; the app setting "Check free space before importing" turns this off.
+     */
+    private fun checkFreeSpace(files: List<Source>) {
+        if (!app.aemu.AppPrefs.importSpaceCheck(ctx)) return
+        val packed = files.sumOf { f -> runCatching { openSource(f.uri)?.use { it.statSize } ?: 0L }.getOrDefault(0L).coerceAtLeast(0L) }
+        if (packed <= 0) return
+        val need = packed + packed / 2 + (256L shl 20)
+        val free = ImageStore.imagesDir(ctx).usableSpace
+        if (free in 1 until need) throw LocalizedIOException("not enough space: need ${need shr 20} MB, free ${free shr 20} MB",
+            R.string.err_not_enough_space_need_mb_free, need shr 20, free shr 20)
     }
 
     /** A file picked in the built-in browser is a plain path (file:); anything else comes from a document provider. */
