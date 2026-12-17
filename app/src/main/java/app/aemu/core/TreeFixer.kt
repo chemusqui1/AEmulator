@@ -6290,8 +6290,10 @@ class TreeFixer(
                 // Added for OneAEmu (2026-12-16): Samsung 5.x/6.0 on the 32-bit engine (Galaxy A5 2016, 5.1.1). Its audio_format_t
                 // is 64 bits wide ("HAL format %lld not supported"), the same AudioFlinger the native engine already gives the
                 // fmt64 HAL (see installNative64): with the AOSP HAL the output opened but no frame ever reached the phone.
+                // Modified for OneAEmu (2026-12-17): Galaxy S5 5.0 (G900F) prints the HAL format with %x, but its effect chains
+                // say "format %lld to %lld": the same wide type. With the AOSP HAL it had no sound at all.
                 from == "audio.primary.default.so" && samsung && img.api in 21..23 &&
-                    contains(File(root, "system/lib/libaudioflinger.so"), "HAL format %ll") -> {
+                    File(root, "system/lib/libaudioflinger.so").let { contains(it, "HAL format %ll") || contains(it, "format %lld to %lld") } -> {
                     log("audio: Samsung AudioFlinger with a 64-bit audio_format_t, using the fmt64 HAL")
                     "audio.primary.fmt64.so"
                 }
