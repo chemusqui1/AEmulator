@@ -11,4 +11,14 @@
     <string name="x_ext_stop">Dejar de mostrar en pantalla externa</string>
     <string name="x_ext_none">No hay ninguna pantalla externa conectada</string>
     <string name="as_ported_row">Funciones: %1$s</string>
+    <!-- Asignación de teclas de AEmulator X (X20) -->
+    <string name="x_km_menu">Asignación de teclas…</string>
+    <string name="x_km_use">Usar asignación de teclas</string>
+    <string name="x_km_title">Asignación de teclas</string>
+    <string name="x_km_hint">Toca un punto de la pantalla y luego pulsa una tecla o un botón del mando. Mantén pulsado un punto para quitarlo.</string>
+    <string name="x_km_press">Ahora pulsa la tecla o el botón del mando para este punto (Atrás cancela)</string>
+    <string name="x_km_stick">Joystick (WASD)</string>
+    <string name="x_km_stick_place">Toca donde está el joystick del juego. Lo moverán WASD, las flechas, la cruceta y el stick izquierdo del mando.</string>
+    <string name="x_km_clear">Borrar</string>
+    <string name="x_km_done">Listo</string>
 </resources>

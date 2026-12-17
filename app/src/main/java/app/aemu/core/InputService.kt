@@ -610,8 +610,25 @@ class InputService(private val paths: VmPaths, private val log: (String) -> Unit
         clients.clear()
     }
 
+    /** the fingers on the phone's screen, and the ones that mapped keys hold ([keyTouch], see KeyMap): the guest gets both */
+    private var screenPts: List<P> = emptyList()
+    private var keyPts: List<P> = emptyList()
+
     @Synchronized
     fun touch(now: List<P>, force: Boolean = false) {
+        screenPts = now
+        sendTouch(if (keyPts.isEmpty()) now else now + keyPts, force)
+    }
+
+    /** OneAEmu (AEmulator X key mapping): the fingers held by mapped keyboard or controller keys, kept beside the screen's */
+    @Synchronized
+    fun keyTouch(now: List<P>) {
+        if (now == keyPts) return
+        keyPts = now
+        sendTouch(screenPts + now, true)
+    }
+
+    private fun sendTouch(now: List<P>, force: Boolean) {
         if (astoria) { adssTouch(now); return }
         val recoverySink = sink
 

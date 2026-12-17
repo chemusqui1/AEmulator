@@ -30,6 +30,10 @@ controller vibration (`core/VibrationBridge.kt`) were ported from
 carolasa62, commits `96eaa491`, `2758a311` and `30254697`, with the original authorship kept in
 Git. They were adapted to OneAEmu's machine window and turned into app settings.
 
+The key mapping (keyboard and controller keys held as touches on the guest screen: `core/KeyMap.kt`,
+`ui/KeymapOverlayView.kt`) comes from the same commit `2758a311`, adapted so that the mapped fingers
+go along with the fingers on the phone's screen and a controller's stick drives the joystick spot.
+
 # AEmulator Plus modification notice
 
 **AEmulator Plus** is a modified fork of

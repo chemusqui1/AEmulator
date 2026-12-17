@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.os.SystemClock
 
+import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import app.aemu.core.InputService
@@ -551,6 +552,21 @@ class GuestScreen(ctx: Context, val w: Int, val h: Int) : View(ctx) {
         }
         return true
     }
+
+    /**
+     * Keys seen before Android's own handling (OneAEmu key mapping): in touch mode the first Space, Enter or arrow key is
+     * otherwise spent on leaving touch mode and never reaches the activity. True takes the key.
+     */
+    var preImeKey: ((KeyEvent) -> Boolean)? = null
+
+    override fun dispatchKeyEventPreIme(event: KeyEvent): Boolean =
+        preImeKey?.invoke(event) == true || super.dispatchKeyEventPreIme(event)
+
+    /** this view's point as guest screen pixels and back (the key mapping editor draws over this view) */
+    fun guestX(x: Float) = gx(x)
+    fun guestY(y: Float) = gy(y)
+    fun viewX(x: Int): Float { val tr = touchRectPx; return (x - tr.left).toFloat() * width / tr.width.coerceAtLeast(1) }
+    fun viewY(y: Int): Float { val tr = touchRectPx; return (y - tr.top).toFloat() * height / tr.height.coerceAtLeast(1) }
 
     private fun gx(x: Float): Int {
         val tr = touchRectPx

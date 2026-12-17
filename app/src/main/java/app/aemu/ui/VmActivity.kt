@@ -281,6 +281,17 @@ open class VmActivity : ComponentActivity() {
     /** Ported from AEmulator X (2758a311), 2026-12-17: the guest's screen on a connected monitor or TV (see [ExternalScreen]). */
     private var external: ExternalScreen? = null
     private var externalOn by mutableStateOf(false)
+    // AEmulator X key mapping (ported 2026-12-17): keyboard / controller keys held as fingers on the guest screen
+    private var keymap = app.aemu.core.KeyMap()
+    private var keymapOn by mutableStateOf(false)
+    private var keymapSaved by mutableStateOf(false)
+    private var keymapEditing by mutableStateOf(false)
+    private var keymapStickMode by mutableStateOf(false)
+    private var keymapWaitAt by mutableStateOf<Pair<Int, Int>?>(null)
+    private var keymapView: KeymapOverlayView? = null
+    private val heldMapKeys = HashSet<Int>()
+    private var mapAxisX = 0f
+    private var mapAxisY = 0f
     private var externalAvailable by mutableStateOf(false)
     @Volatile private var externalFeed = false
     private var externalListener: android.hardware.display.DisplayManager.DisplayListener? = null
@@ -564,6 +575,20 @@ open class VmActivity : ComponentActivity() {
         }
         box.addView(textureView, FrameLayout.LayoutParams(-1, -1))
         box.addView(guest, FrameLayout.LayoutParams(-1, -1))
+        // AEmulator X: the key mapping editor's layer over the guest screen (hidden unless editing) and the saved map
+        keymapView = KeymapOverlayView(this, guest, ::keymapPick, ::keymapRemove).also {
+            it.visibility = View.GONE
+            box.addView(it, FrameLayout.LayoutParams(-1, -1))
+        }
+        // the guest screen keeps the window's focus, also in touch mode, and takes mapped keys before Android does: otherwise the
+        // first Space, Enter or arrow key after a touch is spent on leaving touch mode and never reaches the key mapping
+        guest.preImeKey = { keymapKey(it) }
+        guest.isFocusable = true
+        guest.isFocusableInTouchMode = true
+        guest.requestFocus()
+        keymap = app.aemu.core.KeyMap.load(vm.paths)
+        keymapSaved = !keymap.isEmpty()
+        keymapOn = keymapSaved && keymapPrefs().getBoolean(vm.img.id, true)
         // the theme's frame picture, behind the guest screen
         frameView = android.widget.ImageView(this).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP }
         root.addView(frameView, FrameLayout.LayoutParams(-1, -1))
@@ -827,6 +852,7 @@ open class VmActivity : ComponentActivity() {
         captureThumbnail()
         orientationListener?.disable()
         heldNavKeys.releaseAll()
+        releaseMappedKeys()
         if (::vm.isInitialized) vm.input.padRelease()   // nothing of a controller may stay held in the guest while this window is away
         // a window of a split stays on screen (paused, not stopped) while the other is in front: its machine keeps its feeds
         if (::vm.isInitialized && panePos == null) hideFeeds()
@@ -939,6 +965,7 @@ open class VmActivity : ComponentActivity() {
      * the guest; they are taken before the view hierarchy so that no focus handling turns a D-pad key into UI navigation.
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (keymapKey(event)) return true
         if (gamepadLive() && HostGamepad.isController(event.source) && (event.action == KeyEvent.ACTION_DOWN || event.action == KeyEvent.ACTION_UP)) {
             val down = event.action == KeyEvent.ACTION_DOWN
             val button = HostGamepad.button(event.keyCode)
@@ -955,6 +982,7 @@ open class VmActivity : ComponentActivity() {
 
     /** A physical controller's sticks, triggers and hat (joystick motion events) drive the axes of the guest's gamepad. */
     override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        if (keymapMotion(ev) && !gamepadLive()) return true
         if (gamepadLive() && ev.action == MotionEvent.ACTION_MOVE && (ev.source and android.view.InputDevice.SOURCE_JOYSTICK) == android.view.InputDevice.SOURCE_JOYSTICK) {
             val dev = ev.device
             fun has(axis: Int) = dev?.getMotionRange(axis, ev.source) != null
@@ -986,6 +1014,120 @@ open class VmActivity : ComponentActivity() {
         val code = map(keyCode) ?: return super.onKeyUp(keyCode, event)
         vm.input.key(code, false)
         return true
+    }
+
+    // ------------------------------------------------------------------ AEmulator X: key mapping (ported 2026-12-17)
+
+    private fun keymapPrefs() = getSharedPreferences("vm_keymap_on", MODE_PRIVATE)
+
+    /** A key while the mapping is edited (it becomes the waiting spot's key) or used (a mapped key holds its finger). */
+    private fun keymapKey(e: KeyEvent): Boolean {
+        if (!::vm.isInitialized) return false
+        val down = e.action == KeyEvent.ACTION_DOWN
+        if (!down && e.action != KeyEvent.ACTION_UP) return false
+        val key = e.keyCode
+        if (keymapEditing) {
+            val at = keymapWaitAt ?: return if (key == KeyEvent.KEYCODE_BACK) { if (!down) finishKeymapEditor(); true } else false
+            if (down && e.repeatCount == 0) {
+                if (key != KeyEvent.KEYCODE_BACK) setKeymap(keymap.withTap(app.aemu.core.KeyMap.Tap(key, at.first, at.second)))
+                keymapWaitAt = null
+                keymapView?.waiting = null
+            }
+            return true
+        }
+        if (!keymapOn || vm.recoveryMode || !keymap.handles(key)) return false
+        if (down) { if (e.repeatCount > 0) return true; heldMapKeys.add(key) } else heldMapKeys.remove(key)
+        vm.input.keyTouch(keymap.touches(heldMapKeys, mapAxisX, mapAxisY))
+        return true
+    }
+
+    /** A controller's left stick (or hat) pushes the joystick spot; true when it was taken. */
+    private fun keymapMotion(ev: MotionEvent): Boolean {
+        if (!::vm.isInitialized || !keymapOn || keymapEditing || vm.recoveryMode || keymap.stick == null) return false
+        if (ev.action != MotionEvent.ACTION_MOVE || (ev.source and android.view.InputDevice.SOURCE_JOYSTICK) != android.view.InputDevice.SOURCE_JOYSTICK) return false
+        var x = ev.getAxisValue(MotionEvent.AXIS_X); var y = ev.getAxisValue(MotionEvent.AXIS_Y)
+        if (x * x + y * y < app.aemu.core.KeyMap.DEAD_ZONE * app.aemu.core.KeyMap.DEAD_ZONE) {
+            x = ev.getAxisValue(MotionEvent.AXIS_HAT_X); y = ev.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        }
+        mapAxisX = x; mapAxisY = y
+        vm.input.keyTouch(keymap.touches(heldMapKeys, x, y))
+        return true
+    }
+
+    private fun releaseMappedKeys() {
+        heldMapKeys.clear(); mapAxisX = 0f; mapAxisY = 0f
+        if (::vm.isInitialized) vm.input.keyTouch(emptyList())
+    }
+
+    private fun switchKeymap(on: Boolean) {
+        releaseMappedKeys()
+        keymapOn = on
+        keymapPrefs().edit().putBoolean(vm.img.id, on).apply()
+    }
+
+    private fun setKeymap(m: app.aemu.core.KeyMap) {
+        keymap = m
+        keymapSaved = !m.isEmpty()
+        keymapView?.map = m
+        val paths = vm.paths
+        thread(name = "aemu-keymap-save") { app.aemu.core.KeyMap.save(paths, m) }
+    }
+
+    private fun keymapPick(x: Int, y: Int) {
+        if (keymapStickMode) {
+            setKeymap(keymap.withStick(app.aemu.core.KeyMap.Stick(x, y, (minOf(guestW, guestH) / 8).coerceAtLeast(20))))
+            keymapStickMode = false
+        } else {
+            keymapWaitAt = x to y
+            keymapView?.waiting = x to y
+        }
+    }
+
+    private fun keymapRemove(x: Int, y: Int) {
+        setKeymap(keymap.without(x, y, (minOf(guestW, guestH) / 10).coerceAtLeast(24)))
+        keymapWaitAt = null
+        keymapView?.waiting = null
+    }
+
+    private fun startKeymapEditor() {
+        val v = keymapView ?: return
+        releaseMappedKeys()
+        v.map = keymap
+        v.waiting = null
+        v.visibility = View.VISIBLE
+        keymapEditing = true
+    }
+
+    private fun finishKeymapEditor() {
+        keymapView?.visibility = View.GONE
+        keymapView?.waiting = null
+        keymapEditing = false; keymapStickMode = false; keymapWaitAt = null
+        guest.requestFocus()
+        // a map just made is meant to be used
+        switchKeymap(!keymap.isEmpty())
+    }
+
+    @Composable
+    private fun KeymapEditorBar(modifier: Modifier) {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+            contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.x_km_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(when {
+                    keymapWaitAt != null -> R.string.x_km_press
+                    keymapStickMode -> R.string.x_km_stick_place
+                    else -> R.string.x_km_hint
+                }), style = MaterialTheme.typography.bodySmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FilledTonalButton(onClick = { keymapStickMode = !keymapStickMode; keymapWaitAt = null; keymapView?.waiting = null }) {
+                        Text(stringResource(if (keymapStickMode) R.string.cancel else R.string.x_km_stick))
+                    }
+                    TextButton(onClick = { setKeymap(app.aemu.core.KeyMap()) }) { Text(stringResource(R.string.x_km_clear)) }
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { finishKeymapEditor() }) { Text(stringResource(R.string.x_km_done)) }
+                }
+            }
+        }
     }
 
     private fun map(k: Int): Int? = if (::vm.isInitialized && LegacyFirmware.isPreRelease(vm.img.release)) LegacyKeys.fromAndroid(k) else when (k) {
@@ -2441,6 +2583,8 @@ open class VmActivity : ComponentActivity() {
                     Unit
                 }
             }
+            if (keymapEditing && !inPip) KeymapEditorBar(Modifier.align(Alignment.TopCenter).statusBarsPadding()
+                .padding(top = 64.dp, start = 12.dp, end = 12.dp).widthIn(max = 420.dp))
             if (romNote.isNotBlank() && !vm.recoveryMode && !vm.lowPowerBoot && !showLog && !menu) {
                 Surface(shape = MaterialTheme.shapes.large,
                     color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
@@ -2557,6 +2701,11 @@ open class VmActivity : ComponentActivity() {
                             if (vm.img.api >= 21) guestAsync("settings put secure show_ime_with_hard_keyboard 1")
                             else vm.input.press(InputService.KEY_MENU, 1000)
                         })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.x_km_menu)) }, leadingIcon = { Icon(Icons.Rounded.Gamepad, null) },
+                        enabled = running && !vm.recoveryMode, onClick = { menu = false; startKeymapEditor() })
+                    if (keymapSaved) DropdownMenuItem(text = { Text(stringResource(R.string.x_km_use)) }, leadingIcon = { Icon(Icons.Rounded.Gamepad, null) },
+                        trailingIcon = { Switch(keymapOn, null) },
+                        onClick = { menu = false; switchKeymap(!keymapOn) })
                     HorizontalDivider()
                     DropdownMenuItem(text = { Text(stringResource(R.string.m_paste)) }, leadingIcon = { Icon(Icons.Rounded.ContentPaste, null) },
                         enabled = running, onClick = { menu = false; pasteToGuest() })

@@ -12,4 +12,14 @@
     <string name="x_ext_stop">Stop external display</string>
     <string name="x_ext_none">No external display connected</string>
     <string name="as_ported_row">Features: %1$s</string>
+    <!-- AEmulator X key mapping (X20) -->
+    <string name="x_km_menu">Key mapping…</string>
+    <string name="x_km_use">Use key mapping</string>
+    <string name="x_km_title">Key mapping</string>
+    <string name="x_km_hint">Tap a spot on the screen, then press a key or controller button for it. Touch and hold a spot to remove it.</string>
+    <string name="x_km_press">Now press the key or controller button for this spot (Back cancels)</string>
+    <string name="x_km_stick">Joystick (WASD)</string>
+    <string name="x_km_stick_place">Tap where the game\'s joystick is. WASD, the arrow keys, the D-pad and a controller\'s left stick will push it.</string>
+    <string name="x_km_clear">Clear</string>
+    <string name="x_km_done">Done</string>
 </resources>
