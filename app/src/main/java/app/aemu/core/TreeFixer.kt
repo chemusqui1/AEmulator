@@ -472,6 +472,7 @@ class TreeFixer(
         audioOpenSlot()
         seedSamsungCsc()
         samsungWizardSkips()
+        samsungSettingsMenu()
         myScriptPreloadIndex()
         qemuAudioPolicy()
         engineAudioEffects()
@@ -662,12 +663,6 @@ class TreeFixer(
     }
 
     /**
-     * Samsung firmware reads /system/csc/customer.xml (carrier customisation), normally supplied by the CSC partition,
-     * which the importer skips. Without it Messaging (com.android.mms.csc.CscParser.search, "File didn't exist") dies with
-     * a NullPointerException in Application.onCreate, instantly on every launch. An empty but well-formed file is enough
-     * for the parser to find "no carrier overrides".
-     */
-    /**
      * Samsung 4.x setup wizard (SecSetupWizard2013, Galaxy S5 4.4.2): after "Google y su ubicación" it starts the Google
      * sign-in (com.google.android.gsf.login/.NameActivity), which disableLegacyGoogleLogin() switches off because Google
      * closed those old sign-in protocols. The wizard then gets ActivityNotFoundException and "Siguiente" does nothing:
@@ -678,29 +673,51 @@ class TreeFixer(
      */
     private fun samsungWizardSkips() {
         if (img.api !in 16..20 || !isSamsungFirmware()) return
-        runCatching {
-            val tag = "CscFeature_Setting_SkipStepsDuringSamsungSetupWizard"
-            val want = listOf("GoogleAccount", "SamsungAccount", "Reactivationlock")
-            val f = File(root, "system/csc/feature.xml")
-            if (!f.exists() && File(root, "system/csc/others.xml").exists()) return // the firmware's other list is read instead
-            val xml = if (f.isFile) f.readText() else
-                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<SamsungMobileFeature>\n  <FeatureSet>\n  </FeatureSet>\n</SamsungMobileFeature>\n"
-            val m = Regex("<$tag>([^<]*)</$tag>").find(xml)
-            val have = m?.groupValues?.get(1)?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
-            if (want.all { it in have }) return
-            val value = (have + want.filter { it !in have }).joinToString(",")
-            val out = when {
-                m != null -> xml.replaceRange(m.range, "<$tag>$value</$tag>")
-                xml.contains("</FeatureSet>") -> xml.replace("</FeatureSet>", "  <$tag>$value</$tag>\n  </FeatureSet>")
-                else -> return
-            }
-            f.parentFile?.mkdirs()
-            f.writeText(out)
-            f.setReadable(true, false)
-            f.parentFile?.setReadable(true, false); f.parentFile?.setExecutable(true, false)
-            log("csc: setup wizard leaves out ${want.joinToString()} ($tag)")
-        }.onFailure { log("csc: cannot write feature.xml: ${it.message}") }
+        val tag = "CscFeature_Setting_SkipStepsDuringSamsungSetupWizard"
+        val want = listOf("GoogleAccount", "SamsungAccount", "Reactivationlock")
+        cscFeature(tag) { have ->
+            val items = have?.split(',')?.map { it.trim() }?.filter { it.isNotEmpty() } ?: emptyList()
+            if (want.all { it in items }) null else (items + want.filter { it !in items }).joinToString(",")
+        }?.let { log("csc: setup wizard leaves out ${want.joinToString()} ($tag)") }
     }
+
+    /**
+     * Added for OneAEmu (2026-12-17): Samsung 7.0 Settings (SecSettings2, Galaxy S6 G920F Grace UX) keeps a top-level tile
+     * when its "com.android.settings.support" list contains the menu code: CscFeature_Setting_ConfigOpMenuStructure, else
+     * the sales code. Without a CSC both are empty, every list contains "", and the menu showed every carrier's entries
+     * (SK Telecom's T roaming, KT's service provider, Verizon's, Sprint's) with categories that open nothing. GLOBAL is the
+     * open-market menu. Left alone when the firmware names its own menu or a CSC was imported.
+     */
+    private fun samsungSettingsMenu() {
+        if (img.api < 24 || !isSamsungFirmware() || CscImport.present(root)) return
+        val tag = "CscFeature_Setting_ConfigOpMenuStructure"
+        cscFeature(tag) { have -> if (have.isNullOrBlank()) "GLOBAL" else null }
+            ?.let { log("csc: Settings shows the open-market menu ($tag=$it)") }
+    }
+
+    /**
+     * Sets one entry of Samsung's carrier feature list (CscFeature, /system/csc/feature.xml, from the CSC partition the
+     * importer skips; written when the firmware has none). [value] gets the current text (null when absent) and returns
+     * the new one, or null to leave it. Returns the value written.
+     */
+    private fun cscFeature(tag: String, value: (String?) -> String?): String? = runCatching {
+        val f = File(root, "system/csc/feature.xml")
+        if (!f.exists() && File(root, "system/csc/others.xml").exists()) return null // the firmware's other list is read instead
+        val xml = if (f.isFile) f.readText() else
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<SamsungMobileFeature>\n  <FeatureSet>\n  </FeatureSet>\n</SamsungMobileFeature>\n"
+        val m = Regex("<$tag>([^<]*)</$tag>").find(xml)
+        val v = value(m?.groupValues?.get(1)) ?: return null
+        val out = when {
+            m != null -> xml.replaceRange(m.range, "<$tag>$v</$tag>")
+            xml.contains("</FeatureSet>") -> xml.replace("</FeatureSet>", "  <$tag>$v</$tag>\n  </FeatureSet>")
+            else -> return null
+        }
+        f.parentFile?.mkdirs()
+        f.writeText(out)
+        f.setReadable(true, false)
+        f.parentFile?.setReadable(true, false); f.parentFile?.setExecutable(true, false)
+        v
+    }.onFailure { log("csc: cannot write feature.xml: ${it.message}") }.getOrNull()
 
     /**
      * Samsung keyboard handwriting (MyScript / Vision Objects ResourceManager, Galaxy S4 GT-I9505 4.4.2): the preloaded
@@ -720,6 +737,12 @@ class TreeFixer(
         }.onFailure { log("keyboard: cannot write VODB/resources.txt: ${it.message}") }
     }
 
+    /**
+     * Samsung firmware reads /system/csc/customer.xml (carrier customisation), normally supplied by the CSC partition,
+     * which the importer skips. Without it Messaging (com.android.mms.csc.CscParser.search, "File didn't exist") dies with
+     * a NullPointerException in Application.onCreate, instantly on every launch. An empty but well-formed file is enough
+     * for the parser to find "no carrier overrides".
+     */
     private fun seedSamsungCsc() {
         runCatching {
             val samsung = isSamsungFirmware()
@@ -1911,6 +1934,7 @@ class TreeFixer(
             if (!jar.isFile || !jar.readBytes().contentEquals(bytes)) {
                 jar.writeBytes(bytes)
                 jar.setReadable(true, false); copied++
+                dropN64DexCache(jar.name)
             }
         }.onFailure { log("aemu-stubs.jar: ${it.message}") }
         // the emulated Wi-Fi (WifiEmu): the same dex jar as for the 32-bit guests; the guest's own IWifiManager is read at run time.
@@ -1923,6 +1947,7 @@ class TreeFixer(
                     jar.parentFile?.mkdirs()
                     jar.writeBytes(bytes)
                     jar.setReadable(true, false); copied++
+                    dropN64DexCache(jar.name)
                 }
             } else jar.delete()
         }.onFailure { log("${WifiEmu.JAR_NAME}: ${it.message}") }
@@ -1931,7 +1956,7 @@ class TreeFixer(
             val jar = File(root, NfcEmu.JAR_PATH)
             if (img.api in NfcEmu.MIN_API..NfcEmu.MAX_API) {
                 val bytes = eaOpen("engines/kk/${NfcEmu.JAR_NAME}").use { it.readBytes() }
-                if (!jar.isFile || !jar.readBytes().contentEquals(bytes)) { jar.parentFile?.mkdirs(); jar.writeBytes(bytes); jar.setReadable(true, false); copied++ }
+                if (!jar.isFile || !jar.readBytes().contentEquals(bytes)) { jar.parentFile?.mkdirs(); jar.writeBytes(bytes); jar.setReadable(true, false); copied++; dropN64DexCache(jar.name) }
             } else jar.delete()
         }.onFailure { log("${NfcEmu.JAR_NAME}: ${it.message}") }
         if (copied > 0) log("engine n64 files updated: $copied")
@@ -5990,6 +6015,14 @@ class TreeFixer(
 
     private fun eaOpen(path: String) = EngineAssets.open(ctx, EngineAssets.forArch(ctx, path, img.arch))
     private fun eaSize(path: String) = EngineAssets.size(ctx, EngineAssets.forArch(ctx, path, img.arch))
+
+    /**
+     * Added for OneAEmu (2026-12-17): drops the compiled copy of an updated stand-in jar. The Galaxy S6's 7.0 ART kept running
+     * the dex2oat output of the previous jar (system@framework@aemu-wifi.jar@classes.dex) after the jar had changed.
+     */
+    private fun dropN64DexCache(jar: String) {
+        for (isa in listOf("arm64", "arm")) File(root, "data/dalvik-cache/$isa/system@framework@$jar@classes.dex").delete()
+    }
 
     private fun installEngineFiles() {
         // the fake SHM devices (libshmshim.so) keep their allocator state in these files: start every boot from scratch
