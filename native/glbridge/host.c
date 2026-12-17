@@ -208,9 +208,15 @@ static const void *rd_pixels(const uint8_t **p) {
     return kind == 1 ? rdblob(p, &n) : 0;
 }
 
+static void h_glGetIntegerv(GLenum pname, GLint *data);
+/* Modified for OneAEmu (2026-12-17): the count is asked through h_glGetIntegerv, the call the guest's own count goes
+ * through. With the driver's glGetIntegerv the host said one program binary format (Adreno's 0x8740) where the guest had
+ * been told none: the extra word stayed in the reply stream and every later answer of that thread was off by one. Samsung's
+ * 4.4 camera (Galaxy S5 G900F) asks for GL_PROGRAM_BINARY_FORMATS: its shaders and textures then all came back as names
+ * 0x8740 or 0, and every icon of its interface showed the same picture. */
 static uint32_t h_get_count(GLenum pname) {
     uint32_t name = 0, c = aemu_get_count0(pname, &name);
-    if (!c) { GLint v = 0; glGetIntegerv(name, &v); c = v > 0 ? (uint32_t)v : 0; }
+    if (!c) { GLint v = 0; h_glGetIntegerv(name, &v); c = v > 0 ? (uint32_t)v : 0; }
     return c;
 }
 #define aemu_get_count(pname) h_get_count(pname)
@@ -314,6 +320,7 @@ static void h_glGetIntegerv(GLenum pname, GLint *data) {
      * texture (fix_units) would not be known - Launcher3's icons of 14 went black from the second boot on, when hwui
      * took its programs from its shader cache. Programs are compiled from source each time instead. */
     case 0x87FE: *data = 0; return;     /* GL_NUM_PROGRAM_BINARY_FORMATS */
+    case 0x87FF: return;                /* GL_PROGRAM_BINARY_FORMATS: none (the reply has no room for the driver's) */
     case GL_MAJOR_VERSION: *data = 3; return;
     case GL_MINOR_VERSION: *data = g_minor; return;
     }
