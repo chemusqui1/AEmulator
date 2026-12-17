@@ -1,5 +1,6 @@
 /* Added for AEmulator X, 2026-10-20: the running system on a TV or monitor. GPL-3.0; see LICENSE and NOTICE.md.
- * Modified for OneAEmu, 2026-12-17: frames come as ARGB pixels (the same frames VNC and recordings take); the display's name is kept. */
+ * Modified for OneAEmu, 2026-12-17: frames come as ARGB pixels (the same frames VNC and recordings take); the display's name is kept;
+ * display changes are reported too. */
 package app.aemu.ui
 
 import android.app.Activity
@@ -27,6 +28,13 @@ class ExternalScreen(private val activity: Activity) {
 
     val showing: Boolean get() = presentation?.isShowing == true
 
+    /** Called when the window goes away by itself (the display was unplugged), not through [dismiss]. Main thread. */
+    var onLost: (() -> Unit)? = null
+
+    /** why the last [show] failed, for the log */
+    var lastError: String? = null
+        private set
+
     /** the name of the display shown on, for the log */
     var shownOn: String? = null
         private set
@@ -46,12 +54,17 @@ class ExternalScreen(private val activity: Activity) {
                 setContentView(v)
             }
         }
-        return runCatching { p.show(); presentation = p; view = v; shownOn = d.name; true }.getOrDefault(false)
+        p.setOnDismissListener {
+            if (presentation === p) { presentation = null; view = null; shownOn = null; onLost?.invoke() }
+        }
+        return runCatching { p.show(); presentation = p; view = v; shownOn = d.name; true }
+            .getOrElse { lastError = "display ${d.displayId}: $it"; false }
     }
 
     fun dismiss() {
-        runCatching { presentation?.dismiss() }
+        val p = presentation
         presentation = null; view = null; shownOn = null
+        runCatching { p?.dismiss() }
     }
 
     /** Hands over the newest frame, [w]×[h] ARGB pixels (copied, so the caller may reuse its array). Any thread. */
@@ -61,7 +74,8 @@ class ExternalScreen(private val activity: Activity) {
         val l = object : DisplayManager.DisplayListener {
             override fun onDisplayAdded(id: Int) = onChange()
             override fun onDisplayRemoved(id: Int) = onChange()
-            override fun onDisplayChanged(id: Int) {}
+            // a display can be added before it is ready for presentations: its change event says when it is
+            override fun onDisplayChanged(id: Int) = onChange()
         }
         dm.registerDisplayListener(l, null)
         return l

@@ -1606,32 +1606,61 @@ open class VmActivity : ComponentActivity() {
 
     /** the person turned the external screen off by hand: it is not shown again by itself until a display is plugged in anew */
     private var externalDismissed = false
+    /** tries left to show a display that is not ready yet (see [startExternal]) */
+    private var externalRetries = 0
+    private var externalRetryPending = false
 
     private fun watchExternalDisplays() {
         val ext = ExternalScreen(this)
         external = ext
         externalAvailable = ext.displays().isNotEmpty()
-        externalListener = ext.listen {
-            runOnUiThread {
-                val was = externalAvailable
-                externalAvailable = ext.displays().isNotEmpty()
-                if (!externalAvailable && externalOn) stopExternal()
-                if (externalAvailable && !was) { externalDismissed = false; autoExternal() }
-            }
-        }
+        // the window closed by itself: its display went away (a display that comes back is shown again)
+        ext.onLost = { stopExternal(); externalDismissed = false; recheckExternal(ext) }
+        externalListener = ext.listen { runOnUiThread { recheckExternal(ext) } }
     }
 
-    /** With the app setting on, a connected display shows the machine by itself while this window is the one in front. */
+    /** A display came, went or changed: the window follows (unplugged displays are seen late, so this runs on every change). */
+    private fun recheckExternal(ext: ExternalScreen) {
+        val available = ext.displays().isNotEmpty()
+        if (externalOn && (!available || !ext.showing)) stopExternal()
+        if (!available) externalDismissed = false   // the next display plugged in is shown by itself again
+        externalAvailable = available
+        autoExternal()
+    }
+
+    /**
+     * Android 17 lets an app put a presentation on a display only while it has the top focused activity, and a display that is
+     * plugged in may take the focus first (One UI starts its own launcher on it): the window is shown as soon as this one gets it back.
+     */
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) { externalRetries = 0; autoExternal() }
+    }
+
+    /** With the app setting on, a connected display shows the machine by itself while this window is on screen. */
     private fun autoExternal() {
         if (!::vm.isInitialized || externalOn || externalDismissed || !externalAvailable || !hostUi.externalDisplay) return
         if (state != GuestVm.State.BOOTING && state != GuestVm.State.RUNNING) return
-        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return
-        startExternal()
+        if (!lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return
+        startExternal(quiet = true)
     }
 
-    private fun startExternal() {
+    /** [quiet]: shown by itself, so a display that is not ready yet is no reason for a message */
+    private fun startExternal(quiet: Boolean = false) {
         val ext = external ?: return
-        if (!ext.show()) { toast(getString(R.string.x_ext_none)); return }
+        if (!ext.show()) {
+            // a display just plugged in is listed before the window manager can put windows on it: try again shortly
+            if (quiet && externalRetries < EXTERNAL_RETRIES) {
+                externalRetries++
+                if (!externalRetryPending) {
+                    externalRetryPending = true
+                    box.postDelayed({ externalRetryPending = false; autoExternal() }, minOf(500L * externalRetries, 3000L))
+                }
+            }
+            else { vm.log("external display: could not show (${ext.lastError})"); externalRetries = 0; if (!quiet) toast(getString(R.string.x_ext_none)) }
+            return
+        }
+        externalRetries = 0
         externalOn = true
         externalFeed = true
         vm.log("external display: showing on ${ext.shownOn ?: "?"}")
@@ -3097,6 +3126,8 @@ open class VmActivity : ComponentActivity() {
     companion object {
         /** about 30 frames a second for the external display */
         private const val EXTERNAL_FRAME_MS = 33L
+        /** about 15 s of tries for a display that is listed but not ready yet */
+        private const val EXTERNAL_RETRIES = 10
         const val EXTRA_ID = "id"
         const val EXTRA_RECOVERY = "recovery"
         const val EXTRA_LOW_POWER = "low_power"
