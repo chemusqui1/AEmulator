@@ -507,9 +507,41 @@ static void buf_mark(uint64_t id) {
     for (int i = 0; i < 512; i++) if (g_buf[i].id == id) { g_buf[i].gpu = 1; break; }
     pthread_mutex_unlock(&g_lock);
 }
+
+/* OneAEmu, 2026-12-17: a guest video buffer (AEMU_FMT_*) to RGBA rows of `pitch` pixels; the same math as the guest's old
+ * conversion (guest.c yuv_take): video range, BT.709 or BT.601, integer. */
+static void yuv_to_rgba(uint32_t f, int w, int h, uint32_t stride, const uint8_t *src, uint32_t *out, uint32_t pitch) {
+    int nv21 = f == AEMU_FMT_NV21_709 || f == AEMU_FMT_NV21_601, bt601 = f == AEMU_FMT_YV12_601 || f == AEMU_FMT_NV21_601;
+    int crv = bt601 ? 409 : 459, cgu = bt601 ? 100 : 55, cgv = bt601 ? 208 : 136, cbu = bt601 ? 516 : 541;
+    uint32_t ys = nv21 ? (uint32_t)w : stride, cs = (ys / 2 + 15) & ~15u, cw = ((uint32_t)w + 1) / 2, ch = ((uint32_t)h + 1) / 2;
+    const uint8_t *Y = src, *UV = src + (size_t)w * h, *V = src + (size_t)ys * h, *U = V + (size_t)cs * ch;
+    for (int y = 0; y < h; y++) {
+        const uint8_t *yr = Y + (size_t)y * ys;
+        const uint8_t *uv = UV + (size_t)(y >> 1) * 2 * cw, *vr = V + (size_t)(y >> 1) * cs, *ur = U + (size_t)(y >> 1) * cs;
+        uint32_t *o = out + (size_t)y * pitch;
+        for (int x = 0; x < w; x += 2) {
+            int u = (nv21 ? uv[x + 1] : ur[x >> 1]) - 128, v = (nv21 ? uv[x] : vr[x >> 1]) - 128;
+            int r = crv * v + 128, g = 128 - cgu * u - cgv * v, b = cbu * u + 128;
+            for (int k = 0; k < 2 && x + k < w; k++) {
+                int c = (yr[x + k] - 16) * 298, R = (c + r) >> 8, G = (c + g) >> 8, B = (c + b) >> 8;
+                R = R < 0 ? 0 : R > 255 ? 255 : R; G = G < 0 ? 0 : G > 255 ? 255 : G; B = B < 0 ? 0 : B > 255 ? 255 : B;
+                o[x + k] = (uint32_t)R | (uint32_t)G << 8 | (uint32_t)B << 16 | 0xff000000u;
+            }
+        }
+    }
+}
 static void buf_fill(struct hbuf *b, int w, int h, uint32_t stride, uint32_t format, const uint8_t *src, uint32_t n) {
     AHardwareBuffer_Desc d;
     uint8_t *va = 0;
+    if (aemu_fmt_yuv(format)) {
+        if (w <= 0 || h <= 0 || (!(format == AEMU_FMT_NV21_709 || format == AEMU_FMT_NV21_601) && stride < (uint32_t)w) ||
+            aemu_yuv_size(format, (uint32_t)w, (uint32_t)h, stride) > n) return;
+        AHardwareBuffer_describe(b->ahb, &d);
+        if (AHardwareBuffer_lock(b->ahb, AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY, -1, 0, (void **)&va) != 0 || !va) return;
+        yuv_to_rgba(format, w, h, stride, src, (uint32_t *)va, d.stride);
+        AHardwareBuffer_unlock(b->ahb, 0);
+        return;
+    }
     uint32_t bpp = format == 1 || format == 2 ? 4 : format == 3 ? 3 : format == 4 ? 2 : 0;
     if (!bpp || stride < (uint32_t)w || (uint64_t)stride * (uint32_t)h * bpp > n) return;
     AHardwareBuffer_describe(b->ahb, &d);
@@ -1707,7 +1739,7 @@ static void hd_other(unsigned op, const uint8_t *p, uint32_t len) {
     }
     case OP_PING:
         if (len >= 4 && rd32(&p) == AEMU_CAPS_PROBE) {
-            reply32(1u | (AEMU_CAP_SWAP_FMT | AEMU_CAP_IMAGE_TEX2 | AEMU_CAP_PRESENT_FRAMEBUFFER) << 1);
+            reply32(1u | (AEMU_CAP_SWAP_FMT | AEMU_CAP_IMAGE_TEX2 | AEMU_CAP_PRESENT_FRAMEBUFFER | AEMU_CAP_YUV) << 1);
             break;
         }
         glFinish(); reply32(1); break;
@@ -1727,8 +1759,15 @@ static void hd_other(unsigned op, const uint8_t *p, uint32_t len) {
         const void *d = rdblob(&p, &n);
         uint32_t bpp = format == 1 || format == 2 ? 4 : format == 3 ? 3 : format == 4 ? 2 : 0;
         GLint row = 0, align = 4, sp = 0, sr = 0, pbo = 0;
+        uint32_t *rgba = 0;
+        /* OneAEmu, 2026-12-17: a video buffer (AEMU_CAP_YUV), converted here and uploaded as tight RGBA */
+        if (aemu_fmt_yuv(format) && d && w > 0 && h > 0 && w <= 8192 && h <= 8192 &&
+            aemu_yuv_size(format, (uint32_t)w, (uint32_t)h, pitch) <= n && (rgba = malloc((size_t)w * h * 4))) {
+            yuv_to_rgba(format, w, h, pitch, d, rgba, (uint32_t)w);
+            d = rgba; pitch = (uint32_t)w; bpp = 4; n = (uint32_t)w * h * 4;
+        }
         if (!C->ctx || (target != GL_TEXTURE_2D && target != TEX_EXT) || !d || !bpp || w <= 0 || h <= 0 || pitch < (uint32_t)w ||
-            (uint64_t)n < ((uint64_t)(h - 1) * pitch + (uint32_t)w) * bpp) break;
+            (uint64_t)n < ((uint64_t)(h - 1) * pitch + (uint32_t)w) * bpp) { free(rgba); break; }
         xt(target);
         glGetIntegerv(GL_UNPACK_ROW_LENGTH, &row); glGetIntegerv(GL_UNPACK_ALIGNMENT, &align);
         glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &sp); glGetIntegerv(GL_UNPACK_SKIP_ROWS, &sr);
@@ -1744,6 +1783,7 @@ static void hd_other(unsigned op, const uint8_t *p, uint32_t len) {
         if (sp) glPixelStorei(GL_UNPACK_SKIP_PIXELS, sp);
         if (sr) glPixelStorei(GL_UNPACK_SKIP_ROWS, sr);
         if (pbo) glBindBuffer(GL_PIXEL_UNPACK_BUFFER, (GLuint)pbo);
+        free(rgba);
         break;
     }
     case OP_PRESENT: { uint64_t id = rd64(&p); int w = (int)rd32(&p), h = (int)rd32(&p); reply32(present(id, w, h)); break; }

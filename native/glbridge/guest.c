@@ -2396,6 +2396,35 @@ static uint8_t *yuv_take(struct ANativeWindowBuffer *b, const struct meta_note *
     return out;
 }
 
+
+/* OneAEmu, 2026-12-17: with AEMU_CAP_YUV the host converts: the buffer goes as the gralloc holds it. Returns its memory (locked
+ * when *locked) and fills the AEMU_FMT_* format, the Y stride and the bytes to send; 0 when it cannot be read. */
+static uint8_t *yuv_raw(struct ANativeWindowBuffer *b, const struct meta_note *note, uint32_t *fmt, uint32_t *ystride, uint32_t *bytes, int *locked) {
+    int kind = yuv_kind_of(b, note);
+    if (!kind || b->width <= 0 || b->height <= 0 || b->width > 8192 || b->height > 8192) return 0;
+    uint32_t w = (uint32_t)b->width, h = (uint32_t)b->height;
+    int have = note && note->magic == META_NOTE;
+    uint32_t stride = have && note->stride > 0 ? (uint32_t)note->stride : b->stride > 0 ? (uint32_t)b->stride : 0;
+    uint32_t std = have ? ((uint32_t)note->dataspace >> 16) & 0x3f : 0;
+    int bt601 = std == 2 || std == 3;
+    uint32_t ys = kind == YUV_YV12 ? (stride >= w ? stride : (w + 15) & ~15u) : w;
+    *fmt = kind == YUV_YV12 ? (bt601 ? AEMU_FMT_YV12_601 : AEMU_FMT_YV12_709) : (bt601 ? AEMU_FMT_NV21_601 : AEMU_FMT_NV21_709);
+    *ystride = ys;
+    uint64_t need = aemu_yuv_size(*fmt, w, h, ys);
+    if (need > 0x7fffffff) return 0;
+    *bytes = (uint32_t)need;
+    uint8_t *va = buf_lock(b, 0);
+    *locked = va != 0;
+    if (!va) {
+        struct rgb_note_handle p;
+        if (note_handle_read(b->handle, &p) && p.base && p.size > 0 && (uint64_t)p.size >= need) va = (uint8_t *)(uintptr_t)p.base;
+    }
+    {   static int said;
+        if (va && said < 3) { said++; LOG("a %ux%u YUV frame (format 0x%x, stride %u): converted by the host", w, h, (unsigned)b->format, ys); }
+    }
+    return va;
+}
+
 /* ---- images: SwiftShader's own, and for each the buffer it was made of (a bridged context uploads its pixels) ---- */
 /* host: an image of a bridged context's texture; own: a handle of ours that only carries the buffer to the upload */
 static struct { void *img; struct ANativeWindowBuffer *buf; uint32_t host; int own; } g_img[256];
@@ -2508,6 +2537,17 @@ static void image_upload(GLenum target, GLeglImageOES image) {
         /* (it may be drawn into from now on: gralloc asks the host before the memory is read) */
         if (target == 0x0DE1 && !note->pad[1]) note->pad[1] = 1;
         if (!wanted) return;
+        if (!bpp && yuv_kind_of(b, note) && (T->caps & AEMU_CAP_YUV)) {   /* video, converted by the host */
+            uint32_t fmt, ys, n;
+            int locked;
+            uint8_t *va = yuv_raw(b, note, &fmt, &ys, &n, &locked);
+            if (!va) return;
+            begin(T, OP_IMAGE_DATA, 36, 36 + BLOB(n));
+            put64(T, note->id); put64(T, count); put32(T, w); put32(T, h); put32(T, ys); put32(T, fmt);
+            putblob(T, va, n);
+            if (locked) buf_unlock(b);
+            return;
+        }
         if (!bpp && yuv_kind_of(b, note)) {     /* video: converted to RGBA, then as an RGBA buffer of the width's stride */
             uint8_t *rgba = yuv_take(b, note);
             if (!rgba) return;
@@ -2525,6 +2565,18 @@ static void image_upload(GLenum target, GLeglImageOES image) {
         put64(T, note->id); put64(T, count); put32(T, w); put32(T, h); put32(T, (uint32_t)b->stride); put32(T, (uint32_t)b->format);
         putblob(T, px, n);
         buf_unlock(b);
+        return;
+    }
+    if (!bpp && yuv_kind_of(b, note) && (T->caps & AEMU_CAP_YUV) && (T->caps & AEMU_CAP_IMAGE_TEX2)) {
+        uint32_t fmt, ys, n;
+        int locked;
+        uint8_t *va = yuv_raw(b, note, &fmt, &ys, &n, &locked);
+        if (va) {
+            begin(T, OP_IMAGE_TEX2, 24, 24 + BLOB(n));
+            put32(T, target); put32(T, w); put32(T, h); put32(T, ys); put32(T, fmt);
+            putblob(T, va, n);
+            if (locked) buf_unlock(b);
+        }
         return;
     }
     if (!bpp && yuv_kind_of(b, note)) {

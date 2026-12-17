@@ -54,6 +54,21 @@ enum {
 #define AEMU_CAP_SWAP_FMT   1u
 #define AEMU_CAP_IMAGE_TEX2 2u
 #define AEMU_CAP_PRESENT_FRAMEBUFFER 4u
+/* OneAEmu, 2026-12-17: OP_IMAGE_DATA and OP_IMAGE_TEX2 also take a video buffer as the guest's gralloc holds it, in one of the
+ * AEMU_FMT_* formats below, and the host converts it to RGBA (native code). The guest used to convert it itself, pixel by pixel
+ * in the translator: SurfaceFlinger spent more than a core on a 1080p video. The stride is the Y plane's, in bytes. */
+#define AEMU_CAP_YUV 8u
+#define AEMU_FMT_YV12_709 0x41450001u   /* Y, V, U; chroma stride = (stride / 2 + 15) & ~15, chroma rows (h + 1) / 2 */
+#define AEMU_FMT_YV12_601 0x41450002u
+#define AEMU_FMT_NV21_709 0x41450003u   /* Y (stride = width), then V and U interleaved, no row padding */
+#define AEMU_FMT_NV21_601 0x41450004u
+static inline int aemu_fmt_yuv(uint32_t f) { return f >= AEMU_FMT_YV12_709 && f <= AEMU_FMT_NV21_601; }
+/* bytes of a YUV block of that format: what the host checks the block against */
+static inline uint64_t aemu_yuv_size(uint32_t f, uint32_t w, uint32_t h, uint32_t stride) {
+    uint32_t ch = (h + 1) / 2;
+    if (f == AEMU_FMT_YV12_709 || f == AEMU_FMT_YV12_601) return (uint64_t)stride * h + 2ull * ((stride / 2 + 15) & ~15u) * ch;
+    return (uint64_t)w * h + 2ull * ((w + 1) / 2) * ch;
+}
 
 /* how many values glGet* gives for a name; 0: a list whose length is another name's value (each side asks for it) */
 static inline uint32_t aemu_get_count0(uint32_t pname, uint32_t *count_name) {
