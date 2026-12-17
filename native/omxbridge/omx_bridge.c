@@ -23,6 +23,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <elf.h>
+#include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/un.h>
@@ -1043,9 +1045,88 @@ static const void *const plugin_vtable[] = {
 };
 static struct plugin the_plugin = { plugin_vtable };
 
+/* ---- the renderer ----
+ * The mediaserver runs with ro.kernel.qemu=1 (GuestVm gives it the emulator's audio output). Stagefright's SoftwareRenderer,
+ * which shows the frames of a software decoder such as this one, reads that property too: on an emulator it converts each
+ * frame to RGB565 pixel by pixel in C (ColorConverter), which in the guest costs more than a core for 1080p and drops frames;
+ * on a phone it copies the planes into a YV12 buffer that the screen composes. libstagefright's own calls of property_get
+ * are sent through here, and "ro.kernel.qemu" is answered as unset for them; nothing else in the process changes. */
+typedef int (*property_get_fn)(const char *key, char *value, const char *default_value);
+static property_get_fn real_property_get;
+
+static int stagefright_property_get(const char *key, char *value, const char *default_value) {
+    if (key && !strcmp(key, "ro.kernel.qemu")) {
+        if (!default_value) { value[0] = 0; return 0; }
+        size_t n = strlen(default_value);
+        if (n > 91) n = 91;  /* PROPERTY_VALUE_MAX - 1 */
+        memcpy(value, default_value, n);
+        value[n] = 0;
+        return (int)n;
+    }
+    return real_property_get(key, value, default_value);
+}
+
+static uintptr_t library_base(const char *suffix) {
+    FILE *maps = fopen("/proc/self/maps", "r");
+    if (!maps) return 0;
+    char line[512];
+    uintptr_t base = 0;
+    size_t sl = strlen(suffix);
+    while (fgets(line, sizeof line, maps)) {
+        size_t n = strlen(line);
+        while (n && (line[n - 1] == '\n' || line[n - 1] == ' ')) line[--n] = 0;
+        if (n < sl || strcmp(line + n - sl, suffix)) continue;
+        unsigned long start, offset;
+        if (sscanf(line, "%lx-%*lx %*s %lx", &start, &offset) == 2 && offset == 0) { base = start; break; }
+    }
+    fclose(maps);
+    return base;
+}
+
+static void hook_renderer(void) {
+    uintptr_t base = library_base("/libstagefright.so");
+    if (!base) { LOGE("renderer: libstagefright.so is not loaded"); return; }
+    const Elf32_Ehdr *eh = (const Elf32_Ehdr *)base;
+    if (memcmp(eh->e_ident, ELFMAG, SELFMAG) || eh->e_ident[EI_CLASS] != ELFCLASS32) return;
+    const Elf32_Phdr *ph = (const Elf32_Phdr *)(base + eh->e_phoff);
+    uintptr_t bias = 0;
+    const Elf32_Dyn *dyn = NULL;
+    int have_bias = 0;
+    for (int i = 0; i < eh->e_phnum; i++) {
+        if (ph[i].p_type == PT_LOAD && !have_bias) { bias = base - (ph[i].p_vaddr & ~0xfffu); have_bias = 1; }
+    }
+    for (int i = 0; i < eh->e_phnum; i++) if (ph[i].p_type == PT_DYNAMIC) dyn = (const Elf32_Dyn *)(bias + ph[i].p_vaddr);
+    if (!dyn) return;
+    const Elf32_Rel *rel = NULL;
+    size_t rel_size = 0;
+    const Elf32_Sym *symtab = NULL;
+    const char *strtab = NULL;
+    for (; dyn->d_tag != DT_NULL; dyn++) {
+        if (dyn->d_tag == DT_JMPREL) rel = (const Elf32_Rel *)(bias + dyn->d_un.d_ptr);
+        else if (dyn->d_tag == DT_PLTRELSZ) rel_size = dyn->d_un.d_val;
+        else if (dyn->d_tag == DT_SYMTAB) symtab = (const Elf32_Sym *)(bias + dyn->d_un.d_ptr);
+        else if (dyn->d_tag == DT_STRTAB) strtab = (const char *)(bias + dyn->d_un.d_ptr);
+    }
+    if (!rel || !symtab || !strtab) return;
+    for (size_t i = 0; i < rel_size / sizeof *rel; i++) {
+        if (ELF32_R_TYPE(rel[i].r_info) != R_ARM_JUMP_SLOT) continue;
+        if (strcmp(strtab + symtab[ELF32_R_SYM(rel[i].r_info)].st_name, "property_get")) continue;
+        void **slot = (void **)(bias + rel[i].r_offset);
+        uintptr_t page = (uintptr_t)slot & ~(uintptr_t)0xfff;
+        if (mprotect((void *)page, 0x1000, PROT_READ | PROT_WRITE)) { LOGE("renderer: GOT not writable (%d)", errno); return; }
+        if (*slot != (void *)stagefright_property_get) {
+            real_property_get = (property_get_fn)*slot;
+            *slot = (void *)stagefright_property_get;
+        }
+        LOGI("renderer: frames are shown as YV12, not converted to RGB565");
+        return;
+    }
+}
+
 EXPORT void *createOMXPlugin(void) {
     int ready = host_available();
     offered_kinds = ready ? NKINDS : 1;
+    if (ready) hook_renderer();
     LOGI("OneAEmu hardware video decoder plugin loaded (host program %s)", ready ? "ready" : "not running");
     return &the_plugin;
 }
