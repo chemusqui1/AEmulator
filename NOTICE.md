@@ -34,6 +34,17 @@ The key mapping (keyboard and controller keys held as touches on the guest scree
 `ui/KeymapOverlayView.kt`) comes from the same commit `2758a311`, adapted so that the mapped fingers
 go along with the fingers on the phone's screen and a controller's stick drives the joystick spot.
 
+## 2026-12-17: hardware video decoding from RedMagicEMU
+
+The host side of hardware video decoding, `native/videobridge` (the decoder program
+`host_decode.c`, its wire protocol `video_wire.h` and the test client), comes from
+[poohpiggy/RedMagicEMU](https://github.com/poohpiggy/RedMagicEMU) (GPL-3.0) by poohpiggy, commit
+`005e4da75e`, imported with its authorship kept in Git. `host_decode.c` was then changed for
+OneAEmu to serve several sessions at once and to start a binder thread pool, without which the
+phone's Codec2 decoders never return a frame. The guest side is OneAEmu's own: an OpenMAX IL
+plugin for Android 4.0 to 6.0 (`native/omxbridge`), since RedMagicEMU's guest libraries are
+Codec2 builds for one Android 16 firmware.
+
 # AEmulator Plus modification notice
 
 **AEmulator Plus** is a modified fork of

@@ -142,6 +142,9 @@ Claude Code. It stands on the work of many others:
 - **[afonsocarolas/AEmulator-X](https://github.com/afonsocarolas/AEmulator-X)** by carolasa62,
   whose picture-in-picture, external display and controller vibration were ported with their
   authorship kept.
+- **[poohpiggy/RedMagicEMU](https://github.com/poohpiggy/RedMagicEMU)** by poohpiggy, whose video
+  bridge (`native/videobridge`) is the host side of hardware video decoding: the guest's H.264
+  goes to the phone's own decoder.
 - **[dhava-gautama](https://github.com/dhava-gautama/AEmulator-Plus)** (Dhava), whose GitHub
   Actions workflow and test fixes were brought over with their authorship kept.
 - **[tribalfs](https://github.com/tribalfs)** for the One UI libraries

@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 /** Modified for AEmulator Sunset on 2026-09-30: fork links and attribution.
  * Modified for AEmulator Plus on 2026-10-04: Plus links; Sunset and original credited as upstream.
  * Modified for OneAEmu on 2026-12-13: OneAEmu repository link; Plus credited as upstream.
- * Modified for OneAEmu on 2026-12-17: AEmulator X link (ported features). */
+ * Modified for OneAEmu on 2026-12-17: AEmulator X link (ported features); RedMagicEMU link (hardware video decoding). */
 object Links {
     const val GITHUB = "https://github.com/chemusqui1/AEmulator"
     const val AUTHOR = "https://github.com/somerandomusernam2"
@@ -61,6 +61,8 @@ object Links {
     const val ORIGINAL = "https://t.me/istratiit_ech"
     /** Added for OneAEmu, 2026-12-17: picture-in-picture, the external display and controller vibration come from AEmulator X */
     const val AEMULATOR_X = "https://github.com/afonsocarolas/AEmulator-X"
+    /** Added for OneAEmu, 2026-12-17: the host side of hardware video decoding comes from RedMagicEMU */
+    const val REDMAGIC_EMU = "https://github.com/poohpiggy/RedMagicEMU"
 }
 
 /**
