@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu, 2026-12-17: speed-ups of the 32-bit engine -->
+<resources>
+    <string name="pf_title">Rendimiento</string>
+    <string name="pf_gpu_frames">Fotogramas de las apps en la GPU (32 bits)</string>
+    <string name="pf_gpu_frames_sub">De Android 4.4 a 5.1, cada fotograma pasa al sistema sin copiarse a la memoria del invitado. Desactívalo si un sistema muestra ventanas en negro. Se aplica al volver a arrancar.</string>
+</resources>

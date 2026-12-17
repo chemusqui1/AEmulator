@@ -6357,7 +6357,8 @@ class TreeFixer(
         }
         if (skippedForArch > 0)
             log("${img.arch.id}: $skippedForArch engine helper files have no ${img.arch.id} build yet (assets/engines/*${img.arch.assetSuffix}); the guest runs without them")
-        if (engine == Engine.KK && img.arch == GuestArch.ARM && gpuOn && img.api in KK_META_GRALLOC_APIS) wrapKkGralloc()
+        // Modified for OneAEmu (2026-12-17): the app setting "Keep app frames on the phone's GPU" (Perf32) turns it off
+        if (engine == Engine.KK && img.arch == GuestArch.ARM && gpuOn && img.api in KK_META_GRALLOC_APIS && Perf32.gpuFrames(ctx)) wrapKkGralloc()
         // Replicate camera.default.so into vendor/lib/hw and 64-bit libraries for modern cameraserver and apps
         val cam32 = File(root, "system/lib/hw/camera.default.so")
         val vcam32 = File(root, "vendor/lib/hw/camera.default.so")
@@ -10772,11 +10773,16 @@ val db = settingsDb()
     private fun wipe(f: File) = ImageStore.wipe(f)
 
     companion object {
-        /** wrapKkGralloc: the wrapper asset, where the wrapped gralloc goes, and the releases it was checked on (4.4 - 6.0) */
+        /**
+         * wrapKkGralloc: the wrapper asset, where the wrapped gralloc goes, and the releases it works on (4.4 - 5.1).
+         * Modified for OneAEmu (2026-12-17): 6.0 left out. No 6.0 tree had got the wrapper (the libui probe missed the Galaxy S5's), and
+         * with it the 6.0.1 SurfaceFlinger of the S5 drew every full-screen window black (wallpaper, launcher, Settings, the lock screen)
+         * although the frames were in the host's buffers; the status bar and dialogs showed. 6.0 keeps the read-back path.
+         */
         private const val KK_META_GRALLOC = "engines/kk/gralloc.meta.so"
         private const val KK_META_GRALLOC_48 = "engines/kk/gralloc.meta48.so"
         private const val KK_REAL_GRALLOC = "system/lib/libgralloc_aosp.so"
-        private val KK_META_GRALLOC_APIS = 19..23
+        private val KK_META_GRALLOC_APIS = 19..22
         /** the real folder behind a guest "oat" link, see shelterOat */
         private const val OAT_HIDDEN = ".aemu-odex"
         /** suffix of the copies in system/.aemu-oat */

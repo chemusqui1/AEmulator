@@ -151,16 +151,42 @@ object GrallocProbe {
      * Added for OneAEmu (2026-12-16): [libuiFreeSlot] read from GraphicBufferAllocator::free itself, found by its exported name. The
      * pattern there needs the two set-up instructions right before the load; Samsung's 5.1.1 libui (Galaxy A5 2016) has an
      * `add r5, pc` between them and the load, so it answered null. Here the first `ldr r3,[r0,#slot]; blx r3` of the function counts.
+     * Modified for OneAEmu (2026-12-17): any register, and up to two instructions between the load and the call. The Galaxy S5's
+     * 5.0 libui has `ldr r3,[r0,#0x44]; add r5,pc; blx r3` and its 6.0.1 libui `ldr r2,[r0,#0x44]; blx r2`: both answered null, so
+     * neither got the note wrapper and every app frame went back and forth through guest memory (SurfaceFlinger at a full core).
      */
     fun libuiFreeSlotBySymbol(libui: ByteArray): Int? {
         val name = "_ZN7android22GraphicBufferAllocator4freeEPK13native_handle"
         val at = runCatching { ElfPatch.symbolsIn(libui, setOf(name))?.get(name) }.getOrNull() ?: return null
         val start = (at and 1L.inv()).toInt()
         if (start <= 0 || start + 0x80 > libui.size) return null
+        return freeSlotFrom(libui, start)
+    }
+
+    /** [libuiFreeSlotBySymbol]'s scan of the code at [start] (Thumb), the function's first 0x80 bytes */
+    internal fun freeSlotFrom(libui: ByteArray, start: Int): Int? {
         fun h(o: Int) = (libui[o].toInt() and 0xff) or ((libui[o + 1].toInt() and 0xff) shl 8)
-        for (p in start until start + 0x7c step 2)
-            if (h(p + 2) == 0x4798 && (h(p) and 0xf83f) == 0x6803) return when (((h(p) shr 6) and 0x1f) * 4) { 0x44 -> 0x44; 0x48 -> 0x48; else -> null }
+        for (p in start until minOf(start + 0x7c, libui.size - 2) step 2) {
+            // ldr rT,[r0,#imm5*4] (r0 = the device), then blx rT within the next three instructions
+            val ldr = h(p)
+            if ((ldr and 0xf838) != 0x6800) continue
+            val rt = ldr and 7
+            val call = (1..3).firstOrNull { p + 2 * it + 2 <= libui.size && h(p + 2 * it) == 0x4780 or (rt shl 3) } ?: continue
+            // the instructions in between must leave rT alone (Thumb-16 writes its low register in bits 0..2 or 8..10)
+            if ((1 until call).any { mayWrite(h(p + 2 * it), rt) }) continue
+            return when (((ldr shr 6) and 0x1f) * 4) { 0x44 -> 0x44; 0x48 -> 0x48; else -> null }
+        }
         return null
+    }
+
+    /**
+     * Could this 16-bit Thumb instruction write low register [r]? Errs towards yes: a destination in bits 0..2 (most formats), or in
+     * bits 8..10 for mov/cmp/add/sub imm8, ldr literal, ldr sp-relative and add pc/sp. A 32-bit instruction's first half counts too.
+     */
+    internal fun mayWrite(x: Int, r: Int): Boolean {
+        if ((x and 7) == r) return true
+        val high = (x shr 8) and 7
+        return high == r && ((x and 0xe000) == 0x2000 || (x and 0xf800) == 0x4800 || (x and 0xf800) == 0x9800 || (x and 0xf000) == 0xa000)
     }
 
     /**

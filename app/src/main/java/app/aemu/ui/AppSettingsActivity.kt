@@ -111,6 +111,7 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
         "external_display" -> host().externalDisplay
         "pad_rumble" -> host().padRumble
         "cap_logs" -> app.aemu.core.LogCap.enabled(ctx)
+        "perf_gpu_frames" -> app.aemu.core.Perf32.gpuFrames(ctx)
         "import_space_check" -> AppPrefs.importSpaceCheck(ctx)
         "dynamic" -> AppPrefs.dynamicColor(ctx)
         "def_gpu" -> defs().gpu
@@ -135,6 +136,7 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
             "external_display" -> AppPrefs.setHostUiOptions(ctx, host().copy(externalDisplay = value))
             "pad_rumble" -> AppPrefs.setHostUiOptions(ctx, host().copy(padRumble = value))
             "cap_logs" -> app.aemu.core.LogCap.setEnabled(ctx, value)
+            "perf_gpu_frames" -> app.aemu.core.Perf32.setGpuFrames(ctx, value)
             "import_space_check" -> AppPrefs.setImportSpaceCheck(ctx, value)
             "dynamic" -> AppPrefs.setDynamicColor(ctx, value)
             "def_gpu" -> AppPrefs.setDefaults(ctx, defs().copy(gpu = value))

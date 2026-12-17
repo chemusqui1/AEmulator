@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu, 2026-12-17: speed-ups of the 32-bit engine -->
+<resources>
+    <string name="pf_title">Performance</string>
+    <string name="pf_gpu_frames">Keep app frames on the GPU (32-bit)</string>
+    <string name="pf_gpu_frames_sub">Android 4.4 to 5.1 hand each app frame to the system without copying it through guest memory. Turn off if a system shows black windows. Applies on the next start.</string>
+</resources>

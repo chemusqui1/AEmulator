@@ -41,6 +41,11 @@
         <SwitchPreferenceCompat android:key="pad_rumble" android:title="@string/x_rumble" android:summary="@string/x_rumble_sub" />
     </PreferenceCategory>
 
+    <!-- Added for OneAEmu, 2026-12-17: speed-ups of the 32-bit engine (Perf32) -->
+    <PreferenceCategory android:key="cat_performance" android:title="@string/pf_title">
+        <SwitchPreferenceCompat android:key="perf_gpu_frames" android:title="@string/pf_gpu_frames" android:summary="@string/pf_gpu_frames_sub" />
+    </PreferenceCategory>
+
     <!-- Added for OneAEmu, 2026-12-17: data guards ported from AEmulator CE -->
     <PreferenceCategory android:key="cat_data_guards" android:title="@string/dg_title">
         <SwitchPreferenceCompat android:key="cap_logs" android:title="@string/dg_cap_logs" android:summary="@string/dg_cap_logs_sub" />
