@@ -414,6 +414,9 @@ object InitPlan {
         "mfgloader", "wlandutservice", "bt_dut_cmd", "bootanim", "samsungani", "playsound", "powersnd", BootMediaServices.LEGACY_LOGO, "sdcard", "fuse_sdcard0",
         "healthd", "logd", "lmkd", "watchdogd", "ril-daemon1", "ril-daemon2", "fota", "gpsd", "sensors", "akmd",
         "rmt_storage", "qmuxd", "netmgrd", "thermald", "mpdecision", "thermal-engine", "time_daemon", "diag", "common_time", "tf_daemon",
+        // qmiproxy (Qualcomm msm7627a, Galaxy Trend 4.0.4): with no QMI modem its accept() on the tether / qmux sockets fails at once and
+        // it retries with no pause, four log lines each time: 2 GB of dev/log/radio in a few boots. The host's RIL answers telephony.
+        "qmiproxy",
     )
     private val SKIP_BIN = setOf(
         "logwrapper", "aal", "mdpd", "dpfd", "sh", "rild", "vold", "wpa_supplicant", "dhcpcd", "bluetoothd", "hciattach", "btld", "adbd",
@@ -422,7 +425,7 @@ object InitPlan {
         "common_time", "tf_daemon", "drexe", "npsmobex", "immvibed", "cbd", "smdexe", "ddexe", "mdm_helper", "rilproxy",
         // Qualcomm: камера, TrustZone, модем — лезут в /dev своего железа и сыплют ошибками
         "mm-qcamera", "qcamerasvr", "qseecomd", "bridgemgrd", "irsc_util", "mm-pp-daemon", "ks", "qcks", "efsks",
-        "sensors.qcom", "location-mq", "xtwifi", "quipc", "usf_", "adsprpcd", "subsystem_ramdump",
+        "sensors.qcom", "location-mq", "xtwifi", "quipc", "usf_", "adsprpcd", "subsystem_ramdump", "qmiproxy",
     )
 
     private fun toService(s: RcService, r: Rule): GuestService {

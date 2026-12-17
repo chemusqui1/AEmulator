@@ -80,6 +80,14 @@ class RilStub(
             }
     }
 
+    /**
+     * Added for OneAEmu (2026-12-17): does RIL.responseIccCardStatus read the IMS application index? AOSP reads it from 4.1. Qualcomm's
+     * ICS telephony (CAF, with UiccManager; Galaxy Trend GT-S7560, 4.0.4) already does: without it every field after the CDMA index
+     * shifted by one, the AID's length came out as the perso substate ("Unrecognized RIL_PersoSubstate: -1"), GET_SIM_STATUS failed
+     * and the card stayed absent although the operator was known.
+     */
+    private val imsAppIndex: Boolean by lazy { api >= 16 || (api in 14..15 && RilFramework.hasCafUicc(paths.root)) }
+
     /** radio technology reported in the voice/data registration state (ServiceState.RIL_RADIO_TECHNOLOGY_*) */
     @Volatile var networkType: Int = NetworkType.sanitize(networkType, api, cdma, lteOnCdma, modernHal)
         private set
@@ -682,7 +690,7 @@ class RilStub(
         if (!sim.present) {                               // empty slot: "No SIM card"
             b.write(le(0)); b.write(le(0))                // CARDSTATE_ABSENT, universal PIN unknown
             b.write(le(-1)); b.write(le(-1))              // no GSM/UMTS app, no CDMA app
-            if (api >= 16) b.write(le(-1))                // no IMS app
+            if (imsAppIndex) b.write(le(-1))              // no IMS app
             b.write(le(0))                                // no applications
             return b.toByteArray()
         }
@@ -692,7 +700,7 @@ class RilStub(
         // that is not a CSIM / RUIM, so without it the card stays "not ready" although SIMRecords loaded. Its files are not
         // emulated (reads fail, which the records tolerate); the phone's IMSI, number and operator come from the USIM.
         b.write(le(0)); b.write(le(if (cdma) 1 else -1))
-        if (api >= 16) b.write(le(-1))                    // no IMS app (field added in 4.1)
+        if (imsAppIndex) b.write(le(-1))                  // no IMS app (field added in 4.1, earlier in CAF's ICS)
         b.write(le(if (cdma) 2 else 1))                   // applications
         b.write(le(if (api >= 14) 2 else 1))              // USIM (SIM on 2.3)
         b.write(le(5))                                    // APPSTATE_READY
@@ -1321,5 +1329,29 @@ class LogdSink(private val paths: VmPaths, private val log: (String) -> Unit) {
         const val HDR = 28              // sizeof(struct logger_entry): len, hdr_size, pid, tid, sec, nsec, lid, uid
         const val PAYLOAD_MAX = 4068    // LOGGER_ENTRY_MAX_PAYLOAD
         const val RING_MAX = 6000
+    }
+}
+
+/** Added for OneAEmu (2026-12-17): what the firmware's telephony classes look like, read from framework.odex / framework.jar. */
+internal object RilFramework {
+    private const val CAF_UICC = "Lcom/android/internal/telephony/UiccManager;"
+
+    /** Qualcomm's (CAF) telephony of 4.0, whose card status has the IMS index of 4.1 (see RilStub.imsAppIndex). */
+    fun hasCafUicc(root: File): Boolean = runCatching { frameworkDex(root)?.let { contains(it, CAF_UICC) } }.getOrNull() == true
+
+    private fun frameworkDex(root: File): ByteArray? {
+        File(root, "system/framework/framework.odex").takeIf { it.isFile }?.let { return it.readBytes() }
+        val jar = File(root, "system/framework/framework.jar").takeIf { it.isFile } ?: return null
+        java.util.zip.ZipFile(jar).use { z -> val e = z.getEntry("classes.dex") ?: return null; return z.getInputStream(e).use { it.readBytes() } }
+    }
+
+    internal fun contains(d: ByteArray, s: String): Boolean {
+        val n = s.toByteArray(Charsets.US_ASCII)
+        outer@ for (i in 0..d.size - n.size) {
+            if (d[i] != n[0]) continue
+            for (j in 1 until n.size) if (d[i + j] != n[j]) continue@outer
+            return true
+        }
+        return false
     }
 }

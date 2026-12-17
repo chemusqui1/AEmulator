@@ -3548,7 +3548,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         runCatching {
             for (name in BootMediaServices.touchWizBootMedia(paths.root, img.skin)) {
                 // below 4.1 the animation never quits on its own (see onCtl), so don't force it there
-                if (name == "samsungani" && img.api < 16) { log("TouchWiz boot media: samsungani skipped on API ${img.api}"); continue }
+                if (name == "samsungani" && img.api < 16 && !BootMediaServices.quitsOnItsOwn(paths.root, name)) { log("TouchWiz boot media: samsungani skipped on API ${img.api}"); continue }
                 val key = if (name in BootMediaServices.SOUND_SERVICES) name else "bootanim"
                 if (synchronized(procs) { procs[key]?.isAlive == true }) continue
                 val def = BootMediaServices.resolve(paths.root, name) ?: continue
@@ -3790,7 +3790,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
                 return
             }
             // below 4.1 (2.3, MIUI ICS) the animation does not quit by itself: killed, it leaves the GL bridge on its last frame
-            if (img.api < 16 || bootDoneAt != 0L || synchronized(procs) { procs.containsKey("bootanim") }) return
+            // (Samsung's ICS samsungani watches dev.sfbootcomplete and leaves by itself: BootMediaServices.quitsOnItsOwn)
+            if ((img.api < 16 && !BootMediaServices.quitsOnItsOwn(paths.root, svc)) || bootDoneAt != 0L || synchronized(procs) { procs.containsKey("bootanim") }) return
             InitPlan.optional(svc, img, paths.root)?.let { def ->
                 Thread { runCatching { startService(def) } }.start()
                 log("boot animation started")

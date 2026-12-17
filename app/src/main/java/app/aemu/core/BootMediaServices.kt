@@ -77,6 +77,17 @@ internal object BootMediaServices {
      * powersnd when the firmware's init declares that service (its binary name is too generic to start on a guess).
      * Anything absent is silently left out; a non-TouchWiz firmware gets nothing.
      */
+    /**
+     * Added for OneAEmu (2026-12-17): a pre-4.1 boot animation that leaves by itself. Samsung's ICS samsungani (Galaxy Trend GT-S7560,
+     * 4.0.4) polls dev.sfbootcomplete / boot.sfbootcomplete, which its SurfaceFlinger sets at boot completion ("bootcomplete bootani
+     * jump exit"), so it can run there like on 4.1+: it is never killed (see GuestVm.onCtl), which is what froze 2.3 / MIUI ICS screens.
+     */
+    fun quitsOnItsOwn(root: File, name: String): Boolean {
+        if (name != "samsungani") return false
+        val f = File(root, "system/bin/samsungani").takeIf { it.isFile && it.length() < (4L shl 20) } ?: return false
+        return runCatching { RilFramework.contains(f.readBytes(), "sfbootcomplete") }.getOrDefault(false)
+    }
+
     fun touchWizBootMedia(root: File, skin: String): List<String> {
         if (!isTouchWiz(skin)) return emptyList()
         val declared = lazy { InitPlan.parse(rcFiles(root)).services.keys }
