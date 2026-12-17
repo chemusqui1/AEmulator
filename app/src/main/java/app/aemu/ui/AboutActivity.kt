@@ -109,6 +109,7 @@ class AboutActivity : AppCompatActivity() {
         val rows = listOf(
             getString(R.string.as_upstream_row, "AEmulator Plus") + "\nsomerandomusernam2" to Links.PLUS,
             getString(R.string.as_upstream_row, "AEmulator Sunset") + "\ndrel4" to Links.SUNSET,
+            getString(R.string.as_ported_row, "AEmulator X") + "\nafonsocarolas" to Links.AEMULATOR_X,
             getString(R.string.as_original_row, "AEmulator") + "\nuxazu" to Links.UPSTREAM,
             getString(R.string.as_orig) + "\nt.me/istratiit_ech" to Links.ORIGINAL,
         )

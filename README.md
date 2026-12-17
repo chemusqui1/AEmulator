@@ -139,6 +139,9 @@ Claude Code. It stands on the work of many others:
   device skins); @felipevidal640-hue (microphone); @power690 (battery reporter, host resolution
   and boot card fixes); @TwrpGuy (ROM catalog); RVM on Telegram (Mali GPU support, Samsung
   Behold II fixes).
+- **[afonsocarolas/AEmulator-X](https://github.com/afonsocarolas/AEmulator-X)** by carolasa62,
+  whose picture-in-picture, external display and controller vibration were ported with their
+  authorship kept.
 - **[dhava-gautama](https://github.com/dhava-gautama/AEmulator-Plus)** (Dhava), whose GitHub
   Actions workflow and test fixes were brought over with their authorship kept.
 - **[tribalfs](https://github.com/tribalfs)** for the One UI libraries

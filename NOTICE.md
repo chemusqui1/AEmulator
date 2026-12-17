@@ -22,6 +22,14 @@ compatible with GPL-3.0. oneui-design's QR scanner dependencies (Google ML Kit, 
 free software, and CameraX) are excluded from the build and not shipped. "Samsung" and
 "One UI" are trademarks of Samsung Electronics; OneAEmu is not affiliated with Samsung.
 
+## 2026-12-17: features ported from AEmulator X
+
+Picture-in-picture for the machine window, the external display (`ui/ExternalScreen.kt`) and
+controller vibration (`core/VibrationBridge.kt`) were ported from
+[afonsocarolas/AEmulator-X](https://github.com/afonsocarolas/AEmulator-X) (GPL-3.0) by
+carolasa62, commits `96eaa491`, `2758a311` and `30254697`, with the original authorship kept in
+Git. They were adapted to OneAEmu's machine window and turned into app settings.
+
 # AEmulator Plus modification notice
 
 **AEmulator Plus** is a modified fork of
