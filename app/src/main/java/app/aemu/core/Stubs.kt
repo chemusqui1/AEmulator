@@ -44,13 +44,15 @@ class RilStub(
     private val slot: Int = 0,
     /** Samsung firmware: the bar count travels in the bit error rate field (see [gsmSignal]) */
     private val samsungBars: Boolean = false,
+    /** the socket of a second slot's RIL: rild2 as AOSP and Qualcomm name it, unless the firmware's init names another */
+    secondSocket: String = "rild2",
 ) {
     /** a card is in the slot (VM settings) */
     val simPresent: Boolean get() = sim.present
     @Volatile var answered = 0L
         private set
 
-    private val socketName = if (slot == 0) "rild" else "rild${slot + 1}"
+    private val socketName = if (slot == 0) "rild" else if (slot == 1) secondSocket else "rild${slot + 1}"
     private val server = UnixServer(paths.socket(socketName), socketName) { c -> serveOne(c) }
     private val radioStateFile = File(paths.bin, if (slot == 0) "radio-on-state" else "radio-on-state-${slot + 1}")
     /** the SIM as the modem reports it; blank settings resolve to the firmware's APN operator */

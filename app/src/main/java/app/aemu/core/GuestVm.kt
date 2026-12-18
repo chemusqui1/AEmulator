@@ -320,7 +320,20 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         modernHal = (slot == 0 || img.api >= 26) && NetworkType.modernHalAvailable(ctx, img) && !isPure32Tree(paths.root),
         slot = slot,
         samsungBars = img.brand.equals("samsung", ignoreCase = true) || img.skin.contains("touchwiz", ignoreCase = true),
+        secondSocket = secondRilSocket(),
     )
+
+    /**
+     * Added for OneAEmu (2026-12-18): the socket the guest's RIL of the second slot connects to. AOSP and Qualcomm call it rild2;
+     * Samsung's dual-SIM 4.4 (Galaxy S III Neo GT-I9300I: "service ril-daemon2 /system/bin/rild -s rild1" in init.carrier.rc)
+     * calls it rild1, and its second slot stayed without a modem ("Couldn't find 'rild1' socket"). Taken from the firmware's
+     * own init scripts, from a line that is not commented out.
+     */
+    private fun secondRilSocket(): String = runCatching {
+        val re = Regex("^\\s*socket\\s+(rild[0-9]+)\\s+stream", RegexOption.MULTILINE)
+        paths.root.listFiles { f -> f.isFile && f.name.endsWith(".rc") }.orEmpty().sortedBy { it.name }
+            .firstNotNullOfOrNull { f -> re.find(f.readText())?.groupValues?.get(1) }
+    }.getOrNull() ?: "rild2"
     val ril = newRil(img.settings.sim, 0)
     // Modified for AEmulator Plus (2026-12-07): the second slot used to exist on Android 4.4-7.1 only (a second RIL socket), so on
     // 8-13 "dual SIM" changed nothing: one IRadio/slot1, one Phone, "Creating Phone with type = 1 sub = 0" and no second SIM in Settings.
