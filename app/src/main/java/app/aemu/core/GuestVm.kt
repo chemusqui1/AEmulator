@@ -1168,6 +1168,15 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         val serial = VmSettings.cleanSerial(s.serial).ifBlank { VmSettings.DEFAULT_SERIAL }
         overrides["ro.serialno"] = serial
         overrides["ro.boot.serialno"] = serial
+        // Added for OneAEmu (2026-12-18): the import's default ro.setupwizard.mode=DISABLED made the Google wizard of Samsung 7.0
+        // (Galaxy S6 G920F) quit at once and mark the phone provisioned, so Samsung's own wizard opened on its Samsung account step,
+        // past the welcome, Wi-Fi and Google screens. Samsung 7.0+ gets the mode its build.prop names (OPTIONAL).
+        if (img.api >= 24 && !s.skipSetupWizard && isSamsungDevice()) runCatching {
+            PropArea.parseProps(File(paths.root, "system/build.prop").readText())["ro.setupwizard.mode"]
+        }.getOrNull()?.takeIf { it.isNotBlank() && it != "DISABLED" }?.let {
+            overrides["ro.setupwizard.mode"] = it
+            log("props: ro.setupwizard.mode=$it (the firmware's own, for Samsung's setup wizard)")
+        }
         // what the phone's boot loader hands over (ro.boot.hwc, hwversion ...), typed in the settings: MIUI picks its region, wallpapers,
         // preinstalled apps and marketing name by them
         val extraBoot = VmSettings.parseBootProps(s.bootProps)
