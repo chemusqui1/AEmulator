@@ -44,6 +44,11 @@ design on purpose.
 - **Wi-Fi, signal bars and SIM** that Samsung firmware understands: bar counts packed the way
   Samsung's modem reports them, the SIM card type Samsung's `rild` publishes, and the emulated
   Wi-Fi state kept over the framework's own on 4.x.
+- **Samsung imports that set themselves up**: the CSC is read from the firmware's `cache.img`
+  (asking which one when a package has several), and a new machine takes the model's own screen
+  (up to 1080p), its Wi-Fi, Bluetooth, GPS and NFC, its mobile network, one or two SIMs (asking on
+  dual-SIM models), and the phone's language and time zone. A switch in the app settings turns it
+  off.
 - **Galaxy S6 camera**: lens switching no longer ends the stream, and the front camera's beauty
   filter takes real photos.
 - Fixes for crashes in Samsung's libgui (buffer handles), Knox, Smart Manager, System UI, and
@@ -57,11 +62,18 @@ records the dated modifications.
 
 | Device | Android | Result |
 | --- | --- | --- |
+| Galaxy S6 (SM-G920F) | 7.0 | Boots and works |
 | Galaxy S6 (SM-G920F) | 6.0.1 | Boots and works, camera included |
+| Galaxy S6 (SM-G920F) | 5.0.2 | Boots to the setup wizard |
+| Galaxy A5 2017 (SM-A520F) | 6.0.1 | Boots to the setup wizard, dual SIM |
+| Galaxy S5 (SM-G900F) | 4.4.2, 5.0, 6.0.1 | Boots and works |
 | Galaxy A5 (2015) | 5.1.1 | Boots and works, with sound and internet |
 | Galaxy S III Neo (GT-I9300I) | 4.4.4 | Boots and works, with sound and dual SIM |
+| Galaxy Grand Neo Plus (GT-I9060I) | 4.4.4 | Boots to the setup wizard |
 | Galaxy J1 (SM-J100H) | 4.4.4 | Boots and works, with sound |
+| Galaxy S4 (GT-I9505) | 4.2.2, 4.4.2 | Boots and works |
 | Galaxy S III (GT-I9300) | 4.3 | Boots and works |
+| Galaxy S III Mini (GT-I8190) | 4.1.2 | Boots to the setup wizard |
 | Galaxy Trend (GT-S7560) | 4.0.4 | Boots to the TouchWiz home screen |
 
 Other firmware that works in AEmulator Plus should still work, but these are the ones checked on
