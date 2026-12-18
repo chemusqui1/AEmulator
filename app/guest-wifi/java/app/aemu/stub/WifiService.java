@@ -921,6 +921,12 @@ final class WifiService extends Binder {
             if (lg != null) lg.scanDone();
             Method sm = methods.get(name);
             if (sm != null && sm.getReturnType() == boolean.class) reply.writeInt(1); // 10+: boolean startScan(...)
+        } else if (name.equals("callSECApi")) {
+            // Added for OneAEmu (2026-12-18): Samsung's own calls, a Message whose "what" picks the call. 0x102 asks for the
+            // network id of the carrier's "special" SSID (CSC), -2 for none: the 0 every unknown call gets was taken for a network,
+            // Settings asked getSpecificNetwork(0) for it, got null and closed on its Wi-Fi page (Galaxy A5 2017, 6.0.1 setup wizard).
+            int what = data.readInt() != 0 ? data.readInt() : -1;
+            reply.writeInt(what == 0x102 ? -2 : 0);
         } else if (name.toLowerCase().contains("messenger")) {
             // 4.0 hands WifiManager the state machine's messenger (getWifiStateMachineMessenger), 4.1+ the service's
             writeParcelable(reply, messenger);
