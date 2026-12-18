@@ -1190,6 +1190,21 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             overrides["ro.setupwizard.mode"] = it
             log("props: ro.setupwizard.mode=$it (the firmware's own, for Samsung's setup wizard)")
         }
+        // Added for OneAEmu (2026-12-18): the sales code of an imported CSC, which Samsung's init (ro.csc.*) and modem (ril.sales_code)
+        // publish on a phone. Galaxy S6 7.0 Settings (Utils.readSalesCode) picks its menu by it when the CSC names no menu; empty,
+        // every carrier's tiles showed (SK Telecom, KT, T-Mobile...) and their categories opened nothing.
+        if (isSamsungDevice()) runCatching {
+            val code = File(paths.root, "system/csc/sales_code.dat").takeIf { it.isFile }?.readText()?.trim()?.takeIf { it.matches(Regex("[A-Z0-9]{3}")) }
+            if (code != null) {
+                val xml = listOf("system/csc/customer.xml", "system/csc/others.xml").map { File(paths.root, it) }.firstOrNull { it.isFile }?.readText() ?: ""
+                fun tag(t: String) = Regex("<$t>([^<]+)</$t>").find(xml)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+                overrides.putIfAbsent("ro.csc.sales_code", code)
+                overrides.putIfAbsent("ril.sales_code", code)
+                tag("Country")?.let { overrides.putIfAbsent("ro.csc.country_code", it) }
+                tag("CountryISO")?.let { overrides.putIfAbsent("ro.csc.countryiso_code", it) }
+                log("props: CSC sales code $code")
+            }
+        }
         // what the phone's boot loader hands over (ro.boot.hwc, hwversion ...), typed in the settings: MIUI picks its region, wallpapers,
         // preinstalled apps and marketing name by them
         val extraBoot = VmSettings.parseBootProps(s.bootProps)
