@@ -8684,6 +8684,9 @@ class TreeFixer(
             // for 95s", zygote exit 137, the boot ends FAILED). Charging unlimited, no deadline: what a phone with the nodes reports.
             "battery/charge_deadline" to "0",
             "battery/charge_control_end_threshold" to "100", "battery/charge_control_start_threshold" to "0",
+            // Added for OneAEmu (2026-12-18): Samsung's DeviceTest (com.sec.factory, Galaxy S6 5.0) reads its battery factory-mode flag at
+            // boot and compares the text without a null check: "DeviceTest se ha detenido" on every boot without the node
+            "battery/factory_mode" to "0",
         )
         // Fixed 2026-11-18: older builds wrote a literal backslash + n here (battery/type was "Battery\\n", 9 bytes). Gingerbread's BatteryService
         // trims only a real newline, so "Mains\\n" never equalled "Mains" and no supply was recognised; such files are rewritten.
