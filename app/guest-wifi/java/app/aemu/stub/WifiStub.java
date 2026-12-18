@@ -179,7 +179,11 @@ public final class WifiStub {
         // process. Samsung's 6.0.1 system_server (Galaxy S6, G920F) casts ServiceManager.getService("wifi") to WifiServiceImpl in
         // WifiHs20ServiceImpl.systemServiceReady (boot phase 500); with our proxy there it threw ClassCastException and
         // system_server died while booting. Nothing outside system_server asks for "wifi" before System UI.
-        boolean holdName = Refl.SDK >= 21 && Refl.SDK < 26;
+        final boolean holdOnBoot = Refl.SDK >= 21 && Refl.SDK < 26;
+        boolean holdName = holdOnBoot;
+        long holdSince = started;
+        int amGen = Refl.amGeneration;
+        boolean hadName = false;
         if (holdName) Refl.log("\"wifi\" is left to the framework's own service until System UI starts");
         // Added for OneAEmu (2026-12-18): 4.x registers the framework's own WifiService over ours while it boots. System UI,
         // started in that moment (Galaxy J1 SM-J100H, 4.4.4), kept the framework's service for good: its quick-settings
@@ -190,16 +194,32 @@ public final class WifiStub {
         boolean uiRestarted = false;
         for (;;) {
             if (early && uiPid == 0) uiPid = systemUiPid();
-            if (holdName && (systemUiStarted() || System.currentTimeMillis() - started > 300000L)) {
+            if (holdName && (systemUiStarted() || System.currentTimeMillis() - holdSince > 300000L)) {
                 holdName = false;
                 Refl.log("System UI started: taking \"wifi\"");
             }
             IBinder seen = svc != null && !leaveName && !holdName ? checkService("wifi") : null;
             boolean ours = isOurs(seen, svc);
+            // Added for OneAEmu (2026-12-18): system_server started again (Galaxy A5 2017, 6.0.1, after a crash): its own
+            // WifiService took the name back and ours went straight over it, before boot phase 500, so WifiHs20ServiceImpl's cast
+            // failed and system_server died again, every time. After a restart the name is held until System UI is back.
+            if (holdOnBoot && !holdName && hadName && (Refl.amGeneration != amGen || (seen != null && !ours))) {
+                Refl.activityManager();
+                amGen = Refl.amGeneration;
+                holdName = true;
+                hadName = false;
+                holdSince = System.currentTimeMillis();
+                Refl.log("system_server started again: \"wifi\" is left to the framework's own service until System UI starts");
+                Thread.sleep(100L);
+                continue;
+            }
             boolean again = ours && forced < 100 && ++loops % 10 == 0 && System.currentTimeMillis() - started < 600000L;
+            if (ours) hadName = true;
             if (svc != null && !leaveName && !holdName && refused < 5 && (!ours || again)) {
                 try {
                     addService("wifi", svc);
+                    hadName = true;
+                    amGen = Refl.amGeneration;
                     if (!ours) {
                         if (takeovers++ == 0) Refl.log("service \"wifi\" registered");
                         else if (takeovers <= 3) Refl.log("service \"wifi\" taken back from the framework's own");
