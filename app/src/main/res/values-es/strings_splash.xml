@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish for values/strings_splash.xml. -->
+<resources>
+    <string name="splash_title">Pantalla de inicio</string>
+    <string name="splash_default_title">Pantalla de inicio predeterminada</string>
+    <string name="splash_app_default">La de la app</string>
+    <string name="splash_none">Ninguna</string>
+    <string name="splash_firmware">La del firmware</string>
+    <string name="splash_custom">Imagen propia</string>
+    <string name="splash_choose">Elegir imagen…</string>
+    <string name="splash_bad_image">Este archivo no se ha podido leer como imagen</string>
+</resources>

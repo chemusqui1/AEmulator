@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spanish for values/strings_share_to_vm.xml (AEmulator Plus "Share to VM"). -->
+<resources>
+    <string name="share_title">Guardar en una máquina virtual</string>
+    <string name="share_header_one">«%1$s» se guardará en la tarjeta SD de la VM que elijas.</string>
+    <string name="share_header_many">Se guardarán %1$d archivos en la tarjeta SD de la VM que elijas.</string>
+    <string name="share_vm_id">ID: %1$s</string>
+    <string name="share_no_vms">Aún no hay máquinas virtuales. Importa antes un firmware en OneAEmu.</string>
+    <string name="share_no_files">No hay ningún archivo que guardar en lo compartido.</string>
+    <string name="share_choose_folder">Tarjeta SD · %1$s</string>
+    <string name="share_save_here">Guardar aquí</string>
+    <string name="share_saving">Guardando…</string>
+    <string name="share_saved_one">«%1$s» guardado en %2$s</string>
+    <string name="share_saved_many">%1$d archivos guardados en %2$s</string>
+    <string name="share_card_unavailable">No se puede abrir la carpeta de la tarjeta SD de esta VM. Comprueba que OneAEmu tiene permiso para usar el almacenamiento del teléfono.</string>
+</resources>
