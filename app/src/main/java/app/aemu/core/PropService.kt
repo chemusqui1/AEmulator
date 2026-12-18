@@ -106,6 +106,10 @@ class PropService(private val paths: VmPaths, private val log: (String) -> Unit)
      * changed. libhardware_legacy's wifi_start_supplicant() waits for a new serial on init.svc.p2p_supplicant before it believes
      * "stopped" and so waited its whole 20 s; on the Galaxy J1 (SM-J100H) that held system_server's main thread (Knox WifiPolicy)
      * and the boot animation stayed 30 s too long. Set by GuestVm for ARM guests of Android 4.4.
+     * Modified for OneAEmu, 2026-12-18: also for 5.0 to 7.1. Their __system_property_serial() waits on a futex for as long as
+     * the serial is odd ("being written"), and "init" read as a number is odd: the first Wi-Fi start (the setup wizard's
+     * network check on the Galaxy A5 2016 5.1.1 and the Galaxy S6 6.0.1) hung WifiStateMachine for good, and system_server's
+     * watchdog then killed the system over and over.
      */
     @Volatile var trie = false
 

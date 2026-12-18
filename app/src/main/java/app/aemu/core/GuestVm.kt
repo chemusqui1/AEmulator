@@ -204,8 +204,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         // x86 without a GL bridge: only the ES 1 software renderer exists, so apps must not be told ES 2 is there
         // (libEGL sets qemu.gles=2 on its own; see PropService.pinned)
         if (img.arch != GuestArch.ARM && !settings.gpu) it.pinned = setOf("qemu.gles")
-        // 4.4 reads property serials only in the trie layout (see PropService.trie)
-        it.trie = img.arch == GuestArch.ARM && img.api in 19..20
+        // 4.4 to 7.x read property serials only in the trie layout (see PropService.trie)
+        it.trie = img.arch == GuestArch.ARM && img.api in 19..25
     }
     /** ADB over the LAN, switched on from the VM menu */
     val adb = AdbServer(this)
