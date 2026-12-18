@@ -182,6 +182,16 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
 class AppSettingsFragment : PreferenceFragmentCompat() {
     private val host get() = requireActivity() as AppSettingsActivity
 
+    /** AEmulator Plus 0.0.0.3.22 (DefaultSplashSetting) as a One UI row: the picked picture is stored as the app's default splash */
+    private val splashPicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val ctx = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            if (storeSplash(ctx, uri, app.aemu.core.SplashScreens.appDefault(ctx))) updateSplashSummary()
+            else android.widget.Toast.makeText(ctx, R.string.splash_bad_image, android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         val ctx = requireContext()
         preferenceManager.preferenceDataStore = AppPrefsStore(ctx) { key -> onChanged(key) }
@@ -213,6 +223,17 @@ class AppSettingsFragment : PreferenceFragmentCompat() {
 
         updateDefaults()
         click("def_navigation") { host.dialog = { NavigationDefaultsDialog(onDismiss = { host.dialog = null }) } }
+        updateSplashSummary()
+        click("def_splash") {
+            androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                .setTitle(R.string.splash_default_title)
+                .setItems(arrayOf(getString(R.string.splash_none), getString(R.string.splash_choose))) { _, which ->
+                    if (which == 0) { app.aemu.core.SplashScreens.appDefault(ctx).delete(); updateSplashSummary() }
+                    else splashPicker.launch(arrayOf("image/*"))
+                }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+        }
 
     }
 
@@ -240,6 +261,11 @@ class AppSettingsFragment : PreferenceFragmentCompat() {
             if (accent == 0) getString(R.string.as_accent_default_oneui) else "#%06X".format(accent and 0xFFFFFF)
         pref("accent_reset").isVisible = accent != 0
         pref("dynamic").isVisible = Build.VERSION.SDK_INT >= 31 && accent == 0
+    }
+
+    private fun updateSplashSummary() {
+        pref("def_splash").summary = getString(
+            if (app.aemu.core.SplashScreens.appDefault(requireContext()).isFile) R.string.splash_custom else R.string.splash_none)
     }
 
     private fun updateDefaults() {

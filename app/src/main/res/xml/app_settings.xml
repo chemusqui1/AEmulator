@@ -68,6 +68,8 @@
         <Preference android:key="def_navigation" android:title="@string/nav_buttons" />
         <SwitchPreferenceCompat android:key="def_awake" android:title="@string/vs_awake" android:summary="@string/vs_awake_sub" />
         <SwitchPreferenceCompat android:key="def_led" android:title="@string/as_led" android:summary="@string/as_led_sub" />
+        <!-- AEmulator Plus 0.0.0.3.22: the splash screen a machine shows while it starts, unless its own settings pick another -->
+        <Preference android:key="def_splash" android:title="@string/splash_default_title" />
     </PreferenceCategory>
 
     <!-- like Samsung's apps: "About" is the last row, on a page of its own (AboutActivity) -->

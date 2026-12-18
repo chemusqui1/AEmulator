@@ -43,6 +43,10 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
     val images: StateFlow<List<GuestImage>> = _images
     private val _import = MutableStateFlow(ImportState())
     val import: StateFlow<ImportState> = _import
+    private val _romNote = MutableStateFlow<String?>(null)
+    /** The note a restored VM archive carried. It is shown once, in a message box, after the import finished. */
+    val romNote: StateFlow<String?> = _romNote
+    fun dismissRomNote() { _romNote.value = null }
     private var importer: Importer? = null
     /** The question the import thread is waiting on, if any (see [ask]). */
     @Volatile private var pendingChoice: java.util.concurrent.CompletableFuture<Int>? = null
@@ -92,8 +96,13 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
                 // OneAEmu (2026-12-18): a new machine speaks the phone's language from its first boot
                 if (!names.any { it.endsWith(".aessvm", true) } && app.aemu.AppPrefs.importAutoConfig(ctx))
                     runCatching { app.aemu.core.ImportAutoConfig.presetLocale(VmPaths(ctx, img.id).root, img.api, java.util.Locale.getDefault()) }
-                _import.value = _import.value.copy(active = false, done = img, step = lctx.getString(R.string.import_ready), progress = 1f,
-                    dualSimAsk = img.takeIf { it.settings.dualSim && app.aemu.AppPrefs.importAutoConfig(ctx) })
+                // Modified for AEmulator Plus (2026-12-13): the ROM note is handed to the message box and removed from the saved VM,
+                // so it is shown this once and is not carried into later exports or copies.
+                val note = img.oneTimeNote
+                val done = if (note.isBlank()) img else (ImageStore.update(ctx, img.id) { it.copy(oneTimeNote = "") } ?: img.copy(oneTimeNote = ""))
+                if (note.isNotBlank()) _romNote.value = note
+                _import.value = _import.value.copy(active = false, done = done, step = lctx.getString(R.string.import_ready), progress = 1f,
+                    dualSimAsk = done.takeIf { it.settings.dualSim && app.aemu.AppPrefs.importAutoConfig(ctx) })
                 if (deleteWhenDone) uris.forEach { u -> if (u.scheme == "file") u.path?.let { java.io.File(it).delete() } }
             } catch (t: Throwable) {
                 _import.value = _import.value.copy(active = false, error = failureText(t))

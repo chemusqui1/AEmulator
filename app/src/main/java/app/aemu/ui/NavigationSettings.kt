@@ -39,28 +39,31 @@ internal fun NavButton.labelRes(): Int = when (this) {
     NavButton.CENTER -> R.string.nav_center
     NavButton.CALL -> R.string.nav_call
     NavButton.END_CALL -> R.string.nav_end_call
+    NavButton.LOCK -> R.string.nav_lock
 }
 
 @Composable
 internal fun NavigationSettings(s: VmSettings, preRelease: Boolean = false, xperiaPlay: Boolean = false, set: (VmSettings) -> Unit) {
-    val buttons = NavControls.parse(s.navButtons)
+    val buttons = NavControls.parse(s.navButtons) - NavButton.LOCK
     if (s.showNavBar && LocalSeslHost.current) {
         // One UI: the buttons are one row (the chosen ones as its summary) that opens a checkbox dialog, and the
         // order is a short list with up / down arrows
         var picking by remember { mutableStateOf(false) }
-        val names = NavButton.entries.map { stringResource(it.labelRes()) }
+        val choices = NavButton.entries - NavButton.LOCK
+        val labels = choices.associateWith { stringResource(it.labelRes()) }
+        val names = choices.map { labels.getValue(it) }
         ListItem(
             headlineContent = { Text(stringResource(R.string.nav_buttons)) },
-            supportingContent = { Text(buttons.joinToString(", ") { names[it.ordinal] }, color = MaterialTheme.colorScheme.primary) },
+            supportingContent = { Text(buttons.joinToString(", ") { labels.getValue(it) }, color = MaterialTheme.colorScheme.primary) },
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
             modifier = Modifier.clickable { picking = true },
         )
-        if (picking) SeslMultiChoiceDialog(stringResource(R.string.nav_buttons), names, NavButton.entries.map { it in buttons },
+        if (picking) SeslMultiChoiceDialog(stringResource(R.string.nav_buttons), names, choices.map { it in buttons },
             stringResource(R.string.ok), stringResource(R.string.cancel), onDismiss = { picking = false },
             onDone = { ticks ->
                 picking = false
                 // keep the order of the buttons already chosen, new ones go at the end
-                val chosen = NavButton.entries.filterIndexed { i, _ -> ticks[i] }
+                val chosen = choices.filterIndexed { i, _ -> ticks[i] }
                 set(s.copy(navButtons = NavControls.encode(buttons.filter { it in chosen } + chosen.filter { it !in buttons })))
             })
         Text(stringResource(R.string.nav_order), style = MaterialTheme.typography.bodyLarge,
@@ -72,7 +75,7 @@ internal fun NavigationSettings(s: VmSettings, preRelease: Boolean = false, xper
                 set(s.copy(navButtons = NavControls.encode(order)))
             }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${index + 1}. ${names[button.ordinal]}", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${index + 1}. ${labels.getValue(button)}", Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 IconButton({ move(index - 1) }, enabled = index > 0) {
                     Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.nav_earlier))
                 }
@@ -84,7 +87,7 @@ internal fun NavigationSettings(s: VmSettings, preRelease: Boolean = false, xper
         TextButton({ set(s.copy(navButtons = NavControls.DEFAULT_BUTTONS)) }, Modifier.padding(start = 4.dp)) { Text(stringResource(R.string.nav_reset)) }
     } else if (s.showNavBar) {
         Text(stringResource(R.string.nav_buttons), modifier = Modifier.padding(horizontal = 16.dp))
-        NavButton.entries.forEach { button ->
+        (NavButton.entries - NavButton.LOCK).forEach { button ->
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Checkbox(button in buttons, { on ->
                     set(s.copy(navButtons = NavControls.encode(if (on) buttons + button else buttons - button)))
