@@ -77,4 +77,21 @@ class ImportAutoConfigTest {
             assertFalse(java.io.File(prop, "persist.sys.locale").exists())
         } finally { root.deleteRecursively() }
     }
+
+    @Test
+    fun newMachineGetsItsOwnIdentity() {
+        val s = VmSettings(sim = SimCard(present = true, operator = "Orange", mcc = "214", mnc = "03"),
+            sim2 = SimCard(present = true, operator = "Kept", mcc = "214", mnc = "01", number = "600000000"))
+        val out = ImportAutoConfig.identity(s, java.util.Random(7))
+        assertEquals(15, out.imei.length)
+        assertEquals(SimCards.luhn(out.imei.dropLast(1)), out.imei.last() - '0')
+        assertTrue(out.serial.matches(Regex("[0-9a-f]{16}")))
+        assertTrue(out.sim.number.matches(Regex("6[0-9]{8}")))
+        assertEquals("600000000", out.sim2.number)
+        // set fields stay
+        val again = ImportAutoConfig.identity(out)
+        assertEquals(out.imei, again.imei); assertEquals(out.serial, again.serial); assertEquals(out.sim.number, again.sim.number)
+        assertNull(ImportAutoConfig.mobileNumber("999"))
+        assertTrue(ImportAutoConfig.mobileNumber("310")!!.matches(Regex("[2-9][0-8][0-9][2-9][0-9]{6}")))
+    }
 }

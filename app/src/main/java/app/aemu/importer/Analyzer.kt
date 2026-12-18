@@ -158,6 +158,8 @@ class Analyzer(private val ctx: Context, private val paths: VmPaths, private val
                 all["ro.build.characteristics"], host.second, all, api,
                 java.util.Locale.getDefault().country.takeIf { it.length == 2 }, app.aemu.core.ImportAutoConfig.hostSim(ctx))
         }.getOrDefault(plainSettings) else plainSettings
+        // Added for OneAEmu (2026-12-18): its own IMEI, serial and SIM numbers (re-analysis keeps the stored settings)
+        val ownSettings = if (!legacy && api >= 14) app.aemu.core.ImportAutoConfig.identity(settings) else settings
 
         writePropsTemplate(deflt, build, api, engine, rc.setprops, arch, buildWins)
 
@@ -181,7 +183,7 @@ class Analyzer(private val ctx: Context, private val paths: VmPaths, private val
             services = plan,
             sdcardPath = sdcard,
             volumes = voldVols,
-            settings = settings,
+            settings = ownSettings,
             createdAt = System.currentTimeMillis(),
             sourceName = sourceName,
             // (a pre-1.0 build says "jam" when its runtime starts JamVM, see LegacyFirmware.runtimeVm)

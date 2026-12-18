@@ -166,6 +166,45 @@ object ImportAutoConfig {
         if (timeZone != null && '/' in timeZone) put("persist.sys.timezone", timeZone)
     }
 
+    /**
+     * Added for OneAEmu (2026-12-18): a new machine gets an identity of its own: a random Luhn-valid IMEI, a random serial and,
+     * for each SIM without a number, a random mobile number of the SIM's country (see [mobileNumber]). Without them every machine
+     * was the same phone (the sample IMEI 490154203237518 and serial 0123456789abcdef), and the SIM's subscriber number (IMSI) and
+     * ICCID, made from its phone number, were the same on every machine too. Only blank fields are filled.
+     */
+    fun identity(s: VmSettings, random: java.util.Random = java.util.Random()): VmSettings {
+        fun sim(c: SimCard) = if (c.number.isBlank()) mobileNumber(c.mcc, random)?.let { c.copy(number = it) } ?: c else c
+        return s.copy(
+            imei = s.imei.ifBlank { VmSettings.randomImei() },
+            serial = s.serial.ifBlank { VmSettings.randomSerial() },
+            sim = sim(s.sim),
+            sim2 = sim(s.sim2),
+        )
+    }
+
+    /** A random mobile number in the national format of [mcc]'s country, null for a country not listed. */
+    fun mobileNumber(mcc: String, random: java.util.Random = java.util.Random()): String? {
+        fun d(n: Int) = (1..n).joinToString("") { random.nextInt(10).toString() }
+        fun one(set: String) = set[random.nextInt(set.length)].toString()
+        return when (mcc) {
+            "214" -> "6" + d(8)                                   // Spain
+            "208" -> "0" + one("67") + d(8)                       // France
+            "222" -> "3" + one("234589") + d(8)                   // Italy
+            "262" -> "01" + one("567") + one("0123456789") + d(7) // Germany
+            "234", "235" -> "07" + one("456789") + d(8)           // United Kingdom
+            "268" -> "9" + one("1236") + d(7)                     // Portugal
+            "286" -> "05" + one("345") + d(8)                     // Turkey
+            "420" -> "05" + d(8)                                  // Saudi Arabia
+            "525" -> one("89") + d(7)                             // Singapore
+            "505" -> "04" + d(8)                                  // Australia
+            "460" -> "1" + one("3589") + d(9)                     // China
+            "404", "405" -> one("6789") + d(9)                    // India
+            "302", "310", "311", "312", "313", "314", "315", "316" -> // United States and Canada (NANP)
+                one("23456789") + one("012345678") + d(1) + one("23456789") + d(6)
+            else -> null
+        }
+    }
+
     /** The phone's own carrier as a guest SIM (MCC-MNC and name of its SIM, else of its network); null without one. */
     fun hostSim(ctx: android.content.Context): SimCard? = runCatching {
         val tm = ctx.getSystemService(android.telephony.TelephonyManager::class.java) ?: return null
