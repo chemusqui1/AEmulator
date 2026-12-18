@@ -498,6 +498,7 @@ class TreeFixer(
         scriptShebangs()
         samsungEfs()
         samsungTlcGuard()
+        samsungSaturationGuard()
         selinuxOff()
         surfaceGuard()
         surfaceFlingerGuard()
@@ -7486,6 +7487,29 @@ class TreeFixer(
         }
         if (count > 0) log("samsung: $count functions neutralized across TLC/TIMA/MDFPP libraries")
     }.onFailure { log("samsung: TLC guard failed: ${it.message}") }
+
+    /**
+     * Added for OneAEmu (2026-12-18): Samsung's SurfaceFlinger of 5.x (Galaxy S6 5.0, firmware SurfaceFlinger on the 5.1 kernel) draws
+     * layers through a saturation shader, mix(grey, colour, 1 - level / 100), with a level that here is not a phone's: every app came
+     * out in pure red, blue and magenta (the teal setup wizard red, its yellow button blue) while white stayed white. The shader takes
+     * the colour as it is; its saturation uniform is then unused, and SurfaceFlinger skips a uniform it cannot find.
+     */
+    private fun samsungSaturationGuard() = runCatching {
+        if (engine != Engine.N64 || img.api !in 21..22 || !isSamsungFirmware()) return@runCatching
+        val from = "mix(greyScaleColor, textureColor.rgb, saturation)".toByteArray()
+        val to = "mix(greyScaleColor, textureColor.rgb, 1.0       )".toByteArray()
+        for (lib in listOf("lib64", "lib")) {
+            val f = File(root, "system/$lib/libsurfaceflinger.so")
+            if (!f.isFile) continue
+            val bytes = f.readBytes()
+            val at = indexOf(bytes, from)
+            if (at < 0) continue
+            backupOnce(f, File(root, "system/.aemu-parked/system#$lib#libsurfaceflinger.so.saturation"))
+            System.arraycopy(to, 0, bytes, at, to.size)
+            f.writeBytes(bytes)
+            log("samsung: system/$lib/libsurfaceflinger.so draws layers without its saturation shader")
+        }
+    }.onFailure { log("samsung: saturation guard failed: ${it.message}") }
 
     /**
      * Google Glass (XE): GlassSystemServer creates the DMP gesture detector inside system_server's ServerThread.
