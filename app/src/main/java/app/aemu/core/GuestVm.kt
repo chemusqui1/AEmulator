@@ -61,7 +61,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     val paths = VmPaths(ctx, img.id)
     /** Added for AEmulator Plus (2026-11-09): the process slot this machine runs in (several machines run at once, one process each) */
     val slot = VmSlots.current()
-    val kernel: Kernel64 get() = Kernel64.forApi(img.api)
+    val kernel: Kernel64 get() = Kernel64.forImage(img)
     /**
      * The firmware's settings as this boot uses them. An x86 guest has no GPU bridge until the x86 build of the guest-side
      * GL library (assets/engines/kk-x86/libGLES.so) exists: a guest that is told about a GPU it cannot reach loops in
@@ -389,7 +389,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     // kept the 4.4 block layout in its 32-bit libc too, read our field-by-field replies as a bad block length and failed
     // every lookup ("DNS error" in the browser while the Wi-Fi showed connected).
     private val dns = DnsProxy(paths, img.api, ::log,
-        if (img.engine == Engine.N64) Kernel64.forApi(img.api).dnsLayoutProbe else img.api in 21..22)
+        if (img.engine == Engine.N64) Kernel64.forImage(img).dnsLayoutProbe else img.api in 21..22)
     /** Cupcake/Donut (API <= 4) have no multitouch: their EventHub only accepts ABS_X/ABS_Y/ABS_PRESSURE + BTN_TOUCH. */
     private fun singleTouchWanted(s: VmSettings) = s.mtMode == 4 || img.api <= 4
     private fun effectiveMtMode(s: VmSettings) = if (singleTouchWanted(s)) 4 else s.mtMode
@@ -2151,7 +2151,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             if (svc.name == "zygote" && !legacyFw && !wifiOn && (if (engine == Engine.N64) kernel.registeredNetwork else img.api in 21..25) && engine != Engine.GB && File(paths.root, "system/framework/aemu-stubs.jar").isFile) {
                 synchronized(procs) { procs.remove("aemu-net") }?.let { runCatching { it.destroyForcibly() } }
                 startStub(GuestService("aemu-net", listOf(appProcess,
-                    "-Djava.class.path=/system/framework/aemu-stubs.jar", "/system/bin", "app.aemu.stub.NetStub") + (if (Kernel64.forApi(img.api).ethernetStandIn) listOf("ethernet") else emptyList()), optional = true))
+                    "-Djava.class.path=/system/framework/aemu-stubs.jar", "/system/bin", "app.aemu.stub.NetStub") + (if (Kernel64.forImage(img).ethernetStandIn) listOf("ethernet") else emptyList()), optional = true))
             }
             if (svc.name == "zygote" && engine == Engine.N64 && kernel.apexStandIn && File(paths.root, "system/framework/aemu-stubs.jar").isFile) {
                 apexStandInList()

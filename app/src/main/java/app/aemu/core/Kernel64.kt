@@ -700,6 +700,18 @@ enum class Kernel64(
         fun forApi(api: Int): Kernel64 = entries.firstOrNull { api in it.apis } ?: entries.lastOrNull { api > it.apis.last } ?: A6
 
         /**
+         * Added for OneAEmu (2026-12-18): the kernel for one image. Samsung's 5.0 (Galaxy S6 G920F, TouchWiz) runs on the 5.1 kernel:
+         * on 5.0's, AOSP's SurfaceFlinger got no EGL context from SwiftShader and aborted ("EGLContext creation failed"), so the
+         * screen stayed black. 5.1's keeps the firmware's SurfaceFlinger with the Exynos gralloc and the GPU bridge, made for the S6.
+         */
+        fun forImage(img: GuestImage): Kernel64 =
+            if (img.api == 21 && isSamsung(img)) A5_1 else forApi(img.api)
+
+        private fun isSamsung(img: GuestImage): Boolean =
+            img.skin.contains("TouchWiz", true) || img.brand.contains("samsung", true) ||
+                Regex("^(GT|SM|SGH|SCH|SHV|SPH|SHW)-", RegexOption.IGNORE_CASE).containsMatchIn(img.model.trim())
+
+        /**
          * Added for AEmulator Plus (2026-12-05): stand-ins for every release from 12 (API 31), on top of the kernel's own
          * [standInServices] (same "file#text" rule: only a firmware whose file names the service gets one). MediaTek firmware:
          * libpowerhalwrap (system_server calls it from NotifyAppState / NotifyAppCrash with the ActivityManagerService lock held)

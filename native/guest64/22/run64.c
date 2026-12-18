@@ -405,6 +405,31 @@ static long meminfo_open(void) {
     return fake_memfile("aemu-meminfo", out, o);
 }
 
+// Added for OneAEmu (2026-12-18): /proc/uptime and /proc/loadavg, which Android 10+ closes to apps (EACCES). Samsung's SSRM
+// (TouchWiz 5.x, Galaxy S6 5.0 on this kernel) splits the first line of /proc/uptime without a null check, on a timer inside
+// system_server: about twenty seconds after boot the whole system restarted (zygote exits 139). Answered only where the host
+// refuses them, from CLOCK_BOOTTIME (as guest_fs.c does for the 32-bit engine).
+static long proc_time_open(const char *path) {
+    long fd = S4(NR_openat, AT_FDCWD, path, 02000000, 0);
+    if (fd >= 0) { S1(NR_close, fd); return -1; }
+    struct { long s, ns; } ts = { 0, 0 };
+    if (S2(113 /* clock_gettime */, 7 /* CLOCK_BOOTTIME */, &ts) < 0) return -1;
+    static char out[128];
+    char d[24]; u64 o = 0;
+    #define PUT(str) do { const char *q_ = (str); u64 n_ = slen(q_); memcpy(out + o, q_, n_); o += n_; } while (0)
+    if (seq(path, "/proc/uptime")) {
+        u64 cs = (u64)ts.s * 100 + (u64)ts.ns / 10000000, idle = cs * 3;     // idle: four cores, most of the time
+        PUT(utoa(cs / 100, d + sizeof d)); PUT("."); PUT(utoa(cs % 100 / 10, d + sizeof d)); PUT(utoa(cs % 10, d + sizeof d));
+        PUT(" ");
+        PUT(utoa(idle / 100, d + sizeof d)); PUT("."); PUT(utoa(idle % 100 / 10, d + sizeof d)); PUT(utoa(idle % 10, d + sizeof d));
+        PUT("\n");
+    } else {
+        PUT("0.50 0.50 0.50 1/100 "); PUT(utoa((u64)S0(NR_getpid), d + sizeof d)); PUT("\n");
+    }
+    #undef PUT
+    return fake_memfile("aemu-proctime", out, o);
+}
+
 // Added for AEmulator Plus (2026-11-21): sysinfo(2) scaled to the same budget as /proc/meminfo. Android's Process.getTotalMemory()
 // (Settings > About phone, ActivityManager.MemoryInfo.totalMem, many apps) and sysconf(_SC_PHYS_PAGES) read this call, not the file, so a
 // 2 GB guest still reported all of the phone's memory (16 GB) after only /proc/meminfo had been scaled. arm64 struct sysinfo:
@@ -1188,6 +1213,7 @@ static long trap2_base(long nr, long *a, void *uc, char **pbp) {
             }
             if (g_se.on) { long sr; if (se64_open(P(1), a[2], &sr)) return sr; } else if (pre(P(1), "/sys/fs/selinux/class/service") || pre(P(1), "/sys/fs/selinux/class/hwservice")) se_diag("daemon-off", P(1), 0);     // 2026-12-10: selinuxfs and attr files from aemuseld
             if (seq(P(1), "/proc/meminfo")) { long r = meminfo_open(); if (r >= 0) return r; }
+            if (seq(P(1), "/proc/uptime") || seq(P(1), "/proc/loadavg")) { long r = proc_time_open(P(1)); if (r >= 0) return r; }
             if (is_own_maps(P(1))) { long r = maps_open(P(1)); if (r >= 0) return r; }
             u64 pl = slen(P(1));
             if (pre(P(1), "/proc/") && ((pl >= 13 && seq(P(1) + pl - 13, "/attr/current")) || (pl >= 10 && seq(P(1) + pl - 10, "/attr/exec")))) {

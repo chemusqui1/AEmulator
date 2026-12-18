@@ -53,7 +53,7 @@ class GuestRunner(
     val engine: Engine get() = img.engine
     /** instruction set of the guest's programs: picks the translator, the preload set and whether DHD_NO_SMC may be sent */
     val arch: GuestArch get() = img.arch
-    val kernel: Kernel64 get() = Kernel64.forApi(img.api)
+    val kernel: Kernel64 get() = Kernel64.forImage(img)
     val qemu: File get() = paths.nativeBin(
         if (engine == Engine.N64) kernel.runner
         // x86-32: one translator (libqemu_aemuplus_x86.so)

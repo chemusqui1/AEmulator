@@ -31,7 +31,7 @@ class TreeFixer(
 ) {
     private val root get() = paths.root
     private val engine get() = img.engine
-    private val kernel get() = Kernel64.forApi(img.api)
+    private val kernel get() = Kernel64.forImage(img)
 
     /** The GPU option as this boot uses it: off for a Broadcom V3D firmware, whose SurfaceFlinger never goes through EGL (see [BroadcomGpu.v3dFirmware]). */
     private val gpuOn: Boolean by lazy { img.settings.gpu && !(img.arch == GuestArch.ARM && BroadcomGpu.v3dFirmware(root)) }

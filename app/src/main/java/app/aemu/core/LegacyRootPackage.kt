@@ -35,7 +35,7 @@ internal enum class LegacyRootPackage(val method: RootMethod, val packageName: S
     }
 
     fun runner(paths: VmPaths, img: GuestImage): File = paths.nativeBin(when {
-        this == SUPERSU && img.engine == Engine.N64 -> Kernel64.forApi(img.api).runner
+        this == SUPERSU && img.engine == Engine.N64 -> Kernel64.forImage(img).runner
         img.arch == GuestArch.ARM -> CHAINSDD_ARM_RUNNER
         else -> img.arch.translator(img.engine)
     })
