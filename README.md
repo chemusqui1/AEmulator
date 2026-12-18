@@ -142,7 +142,7 @@ Claude Code. It stands on the work of many others:
 - **[drel4/AEmulator-Sunset](https://github.com/drel4/AEmulator-Sunset)**, the fork AEmulator Plus
   is based on, and the source of many of its features.
 - **[somerandomusernam2/AEmulator-Plus](https://github.com/somerandomusernam2/AEmulator-Plus)**
-  by somerandomusername2, the direct base of OneAEmu (derived from Plus `0.0.0.3.21`). In the
+  by somerandomusername2, the direct base of OneAEmu (now on Plus `0.0.0.3.22`). In the
   words of its README, Plus was made almost entirely with Claude Sonnet 5.5, the original emulator
   with Opus 5.5, and some parts with Gemini 3.6 Flash, Gemini 4 Hydrogen and Gemini 4 Neon.
 - **AEmulator Plus contributors**: co-developers @random-coder-26 and @opuadm; @RYuhMine (ZTE MMI

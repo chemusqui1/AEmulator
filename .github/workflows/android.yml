@@ -132,12 +132,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          name: ${{ github.ref_name }}
-          body: |
-            OneAEmu build produced by GitHub Actions (AEmulator Plus base, package app.aemu.one).
-            It installs next to AEmulator Plus.
-
-            Installable APK: `OneAEmu-app.aemu.one.apk`.
+          name: OneAEmu ${{ github.ref_name }}
+          body_path: RELEASE_NOTES.md
           files: |
             dist/OneAEmu-app.aemu.one.apk
             dist/OneAEmu-debug.apk
