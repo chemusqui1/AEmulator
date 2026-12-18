@@ -7475,11 +7475,13 @@ class TreeFixer(
         // without TrustZone it cannot load it and answers -1, which the setup wizard reads as "this phone was reset
         // abnormally": the Samsung account sign-in it then demands cannot be passed or skipped. Its get*Flag JNI entry
         // points (required-auth, lock, boot, service) answer 0, the flags of a phone that was never locked.
-        for (dir in listOf("system/lib", "vendor/lib")) {
+        // Modified for OneAEmu (2026-12-18): the 7.0 S6 (64-bit system_server) has it in lib64 as ReactiveService_nativeGetFlag;
+        // its -1 made the setup wizard open the Samsung account sign-in as its first screen.
+        for (dir in listOf("system/lib", "vendor/lib", "system/lib64", "vendor/lib64")) {
             val f = File(root, "$dir/libterrier.so")
             if (!f.isFile) continue
             backupOnce(f, File(root, "system/.aemu-parked/${dir.replace('/', '#')}#${f.name}"))
-            val n = ElfPatch.returnZeroMatching(f, includeSymtab = true) { it.startsWith("Java_") && Regex("_get[A-Za-z]*Flag$").containsMatchIn(it) }
+            val n = ElfPatch.returnZeroMatching(f, includeSymtab = true) { it.startsWith("Java_") && Regex("_(native)?[gG]et[A-Za-z]*Flag$").containsMatchIn(it) }
             if (n > 0) { count += n; log("samsung: patched $dir/libterrier.so ($n reactivation lock flag readers)") }
         }
         if (count > 0) log("samsung: $count functions neutralized across TLC/TIMA/MDFPP libraries")
