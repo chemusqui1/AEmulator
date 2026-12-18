@@ -1805,16 +1805,20 @@ class TreeFixer(
         if (kernel.eglCfgTags) {
             val cfg = File(root, "system/lib/egl/egl.cfg")
             val rom = File(root, "system/lib/egl/egl.cfg.rom")
+            // Added for OneAEmu (2026-12-18): with the open GPU bridge for 32-bit programs (5.x engine, Kernel64.A5_1) the line names it
+            // (libGLES_aemu.so there): the Galaxy S6 5.0 launcher, a 32-bit DALi program, drew with translated SwiftShader at about 6 fps
+            val tag = if (gpuOn && kernel.gpuBridge32Open && kernel.gpuBridge32 == "libGLES_aemu.so" && !img.arch.foreign &&
+                File(root, "system/lib/egl/libGLES_aemu.so").isFile) "aemu" else "swiftshader"
             if (cfg.isFile) runCatching {
                 val lines = cfg.readLines()
                 val out = lines.map { l ->
                     val t = l.trim().split(Regex("\\s+"))
-                    if (t.size == 3 && !l.trim().startsWith("#") && t[2] != "android") "${t[0]} ${t[1]} swiftshader" else l
+                    if (t.size == 3 && !l.trim().startsWith("#") && t[2] != "android") "${t[0]} ${t[1]} $tag" else l
                 }
                 if (out != lines) {
                     if (!rom.isFile) cfg.copyTo(rom)
                     cfg.writeText(out.joinToString("\n", postfix = "\n"))
-                    log("egl.cfg: the vendor's driver tag replaced with SwiftShader")
+                    log("egl.cfg: the vendor's driver tag replaced with ${if (tag == "aemu") "the GPU bridge" else "SwiftShader"}")
                 }
             }
         }

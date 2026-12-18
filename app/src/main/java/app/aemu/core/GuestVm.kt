@@ -1021,7 +1021,9 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         if (!GlHost.trace(s.gpu && s.glTrace) && s.gpu && s.glTrace) log("GL call recording: not applied, libaemugl.so predates it (rebuild it: sh native/glbridge/build.sh)")
         val pure32Firmware = engine == Engine.N64 && isPure32Tree(paths.root)
         val pure32Gpu = pure32Firmware && File(paths.root, "${kernel.eglDir32}/libGLES_aemu.so").isFile
-        val legacyFramebufferGpu = engine == Engine.N64 && img.arch == GuestArch.ARM && img.api in 22..25 &&
+        // Modified for OneAEmu (2026-12-18): also 5.0 (API 21) on the 5.1 engine (Galaxy S6 5.0.2, see Kernel64.forImage): it has no
+        // hwcomposer either, and every frame was copied out of fb0 (Settings 11 fps, the launcher 6)
+        val legacyFramebufferGpu = engine == Engine.N64 && img.arch == GuestArch.ARM && (img.api in 22..25 || (img.api == 21 && kernel.tag == "22")) &&
             !pure32Firmware && listOf("system/lib64/hw", "vendor/lib64/hw", "system/vendor/lib64/hw").none { dir ->
                 File(paths.root, dir).listFiles().orEmpty().any { it.isFile && it.name.startsWith("hwcomposer.") && it.name.endsWith(".so") }
             }

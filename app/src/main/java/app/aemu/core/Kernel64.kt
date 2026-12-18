@@ -221,7 +221,7 @@ enum class Kernel64(
         procFiles = mapOf("asound/cards" to "--- no soundcards ---\n")),
     // Android 5.1: starts as kernel 23. A board's own infrared HAL (consumerir.<board>.so) is set aside with the other
     // vendor HALs, and 5.1 takes "feature declared, HAL missing" for fatal.
-    A5_1("22", 22..22, gpuBridge64 = true, gpuBridgeMode = "2", registeredNetwork = true, dnsLayoutProbe = true, exynosHandles = true, wideAudioFormat = true, bootImageInCache = true, ethernetStandIn = true, eglCfgTags = true, taskMapsIsSelfMaps = true, trafficAccounting = true, treble = false, eglDir = "system/lib64/egl", gles = "1",
+    A5_1("22", 22..22, gpuBridge32 = "libGLES_aemu.so", gpuBridge32Open = true, gpuBridge64 = true, gpuBridgeMode = "2", registeredNetwork = true, dnsLayoutProbe = true, exynosHandles = true, wideAudioFormat = true, bootImageInCache = true, ethernetStandIn = true, eglCfgTags = true, taskMapsIsSelfMaps = true, trafficAccounting = true, treble = false, eglDir = "system/lib64/egl", gles = "1",
         absentFeatures = listOf("consumerir"),
         standInServices = mapOf("Exynos.HWCService" to "system/lib64/libsurfaceflinger.so", "SveService" to "system/lib64/libgui.so"),
         sysFiles = mapOf(
