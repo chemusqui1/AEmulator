@@ -192,6 +192,28 @@ class AppSettingsFragment : PreferenceFragmentCompat() {
         }
     }
 
+    /** Added for OneAEmu, 2026-12-18: the folder a backup goes to, or is restored from (see [VmBackupUi]). */
+    private var treeFor: ((Uri) -> Unit)? = null
+    private val treePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val next = treeFor
+        treeFor = null
+        if (uri == null || next == null) return@registerForActivityResult
+        runCatching { requireContext().contentResolver.takePersistableUriPermission(uri,
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+        next(uri)
+    }
+    /** Opens at Documents/OneAEmu (made here when the app may write the phone's storage), so a tap on "Use this folder" is enough. */
+    internal fun pickFolder(then: (Uri) -> Unit) {
+        treeFor = then
+        val start = runCatching {
+            val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOCUMENTS), "OneAEmu")
+            if (!dir.isDirectory) dir.mkdirs()
+            if (dir.isDirectory) android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents/OneAEmu")
+            else null
+        }.getOrNull()
+        treePicker.launch(start)
+    }
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         val ctx = requireContext()
         preferenceManager.preferenceDataStore = AppPrefsStore(ctx) { key -> onChanged(key) }
@@ -220,6 +242,8 @@ class AppSettingsFragment : PreferenceFragmentCompat() {
         }
         updateAccent()
         click("accent_reset") { AppPrefs.setAccentColor(ctx, 0); onChanged("accent") }
+
+        VmBackupUi(this, pref("backup"), pref("restore")).bind()
 
         updateDefaults()
         click("def_navigation") { host.dialog = { NavigationDefaultsDialog(onDismiss = { host.dialog = null }) } }

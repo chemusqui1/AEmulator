@@ -51,6 +51,12 @@
         <SwitchPreferenceCompat android:key="import_auto_config" android:title="@string/ac_auto" android:summary="@string/ac_auto_sub" />
     </PreferenceCategory>
 
+    <!-- Added for OneAEmu, 2026-12-18: backup of the machines to a folder outside the app -->
+    <PreferenceCategory android:key="cat_backup" android:title="@string/bk_title">
+        <Preference android:key="backup" android:title="@string/bk_backup" android:summary="@string/bk_backup_sub" />
+        <Preference android:key="restore" android:title="@string/bk_restore" android:summary="@string/bk_restore_sub" />
+    </PreferenceCategory>
+
     <!-- Added for OneAEmu, 2026-12-17: data guards ported from AEmulator CE -->
     <PreferenceCategory android:key="cat_data_guards" android:title="@string/dg_title">
         <SwitchPreferenceCompat android:key="cap_logs" android:title="@string/dg_cap_logs" android:summary="@string/dg_cap_logs_sub" />

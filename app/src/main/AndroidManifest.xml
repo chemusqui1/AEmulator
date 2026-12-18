@@ -226,6 +226,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Added for OneAEmu: backup and restore of the machines, kept going with the screen off -->
+        <service
+            android:name=".core.VmBackupService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <service
             android:name=".core.Keeper"
             android:exported="false"

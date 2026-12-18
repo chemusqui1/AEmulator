@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="bk_title">Copia de seguridad</string>
+    <string name="bk_backup">Copiar las máquinas</string>
+    <string name="bk_backup_sub">Guarda las máquinas en una carpeta que elijas, fuera de la app, para que sobrevivan a desinstalarla.</string>
+    <string name="bk_restore">Restaurar una copia</string>
+    <string name="bk_restore_sub">Recupera las máquinas de una carpeta de copia, con sus datos y ajustes.</string>
+    <string name="bk_pick_machines">Máquinas que copiar</string>
+    <string name="bk_next">Siguiente</string>
+    <string name="bk_kind">Qué guardar</string>
+    <string name="bk_kind_full">Todo (≈%1$s)</string>
+    <string name="bk_kind_full_sub">Sistema, ajustes y datos. Se restaura por sí sola.</string>
+    <string name="bk_kind_light">Solo datos y ajustes (≈%1$s)</string>
+    <string name="bk_kind_light_sub">Ocupa mucho menos. Para restaurarla, importa antes la misma ROM; la copia se pone sobre esa máquina.</string>
+    <string name="bk_free">Libre en el teléfono: %1$s</string>
+    <string name="bk_choose_folder">Elegir carpeta</string>
+    <string name="bk_vms_running">Apaga antes todas las máquinas.</string>
+    <string name="bk_none">No hay máquinas que copiar.</string>
+    <string name="bk_working">Preparando…</string>
+    <string name="bk_saving">Copiando %1$s</string>
+    <string name="bk_restoring">Restaurando %1$s</string>
+    <string name="bk_count">%1$d de %2$d</string>
+    <string name="bk_running_summary">%1$s (%2$d de %3$d)</string>
+    <string name="bk_cancel_q">¿Detener la copia o la restauración en curso? La máquina que se está copiando ahora se queda fuera.</string>
+    <string name="bk_stop">Detener</string>
+    <string name="bk_cancelled">Detenida</string>
+    <string name="bk_backup_done">Copia terminada</string>
+    <string name="bk_backup_partial">Copia terminada con errores</string>
+    <string name="bk_restore_done">Restauración terminada</string>
+    <string name="bk_restore_partial">Restauración terminada con errores</string>
+    <string name="bk_done_count">%1$d hechas, %2$d con error</string>
+    <plurals name="bk_backup_result"><item quantity="one">%1$d máquina copiada en «%2$s».</item><item quantity="other">%1$d máquinas copiadas en «%2$s».</item></plurals>
+    <plurals name="bk_restore_result"><item quantity="one">%1$d máquina restaurada.</item><item quantity="other">%1$d máquinas restauradas.</item></plurals>
+    <string name="bk_failed_list">Sin copiar:\n%1$s</string>
+    <string name="bk_scanning">Leyendo la copia…</string>
+    <string name="bk_found_none">No hay copias (.aessvm) en esa carpeta.</string>
+    <string name="bk_pick_restore">Qué restaurar</string>
+    <string name="bk_item_new">%1$s · máquina nueva</string>
+    <string name="bk_item_data">%1$s · reemplaza los datos de «%2$s»</string>
+    <string name="bk_item_app">Ajustes de la app y carpetas de la biblioteca</string>
+    <string name="bk_skipped_present">Ya está en la biblioteca: %1$s</string>
+    <string name="bk_skipped_rom">Importa antes su ROM (%2$s): %1$s</string>
+    <string name="bk_skipped_bad">No se puede leer: %1$s</string>
+    <string name="bk_restore_go">Restaurar</string>
+    <string name="bk_channel">Copia de seguridad en curso</string>
+    <string name="bk_channel_done">Copia de seguridad terminada</string>
+</resources>

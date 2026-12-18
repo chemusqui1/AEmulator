@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Added for OneAEmu, 2026-12-18: backup and restore of the machines -->
+<resources>
+    <string name="bk_title">Backup</string>
+    <string name="bk_backup">Back up machines</string>
+    <string name="bk_backup_sub">Saves the machines to a folder you choose, outside the app, so they survive uninstalling it.</string>
+    <string name="bk_restore">Restore a backup</string>
+    <string name="bk_restore_sub">Brings back the machines of a backup folder, with their data and settings.</string>
+    <string name="bk_pick_machines">Machines to save</string>
+    <string name="bk_next">Next</string>
+    <string name="bk_kind">What to save</string>
+    <string name="bk_kind_full">Everything (≈%1$s)</string>
+    <string name="bk_kind_full_sub">System, settings and data. Restores by itself.</string>
+    <string name="bk_kind_light">Data and settings only (≈%1$s)</string>
+    <string name="bk_kind_light_sub">Much smaller. To restore, import the same ROM again first; the backup then goes onto that machine.</string>
+    <string name="bk_free">Free on the phone: %1$s</string>
+    <string name="bk_choose_folder">Choose folder</string>
+    <string name="bk_vms_running">Shut down every machine first.</string>
+    <string name="bk_none">There are no machines to save.</string>
+    <string name="bk_working">Preparing…</string>
+    <string name="bk_saving">Saving %1$s</string>
+    <string name="bk_restoring">Restoring %1$s</string>
+    <string name="bk_count">%1$d of %2$d</string>
+    <string name="bk_running_summary">%1$s (%2$d of %3$d)</string>
+    <string name="bk_cancel_q">Stop the backup or restore in progress? The machine being copied now is left out.</string>
+    <string name="bk_stop">Stop</string>
+    <string name="bk_cancelled">Stopped</string>
+    <string name="bk_backup_done">Backup finished</string>
+    <string name="bk_backup_partial">Backup finished with errors</string>
+    <string name="bk_restore_done">Restore finished</string>
+    <string name="bk_restore_partial">Restore finished with errors</string>
+    <string name="bk_done_count">%1$d done, %2$d failed</string>
+    <plurals name="bk_backup_result"><item quantity="one">Saved %1$d machine in “%2$s”.</item><item quantity="other">Saved %1$d machines in “%2$s”.</item></plurals>
+    <plurals name="bk_restore_result"><item quantity="one">Restored %1$d machine.</item><item quantity="other">Restored %1$d machines.</item></plurals>
+    <string name="bk_failed_list">Not copied:\n%1$s</string>
+    <string name="bk_scanning">Reading the backup…</string>
+    <string name="bk_found_none">No backups (.aessvm) in that folder.</string>
+    <string name="bk_pick_restore">What to restore</string>
+    <string name="bk_item_new">%1$s · new machine</string>
+    <string name="bk_item_data">%1$s · replaces the data of “%2$s”</string>
+    <string name="bk_item_app">App settings and library folders</string>
+    <string name="bk_skipped_present">Already in the library: %1$s</string>
+    <string name="bk_skipped_rom">Import its ROM first (%2$s): %1$s</string>
+    <string name="bk_skipped_bad">Cannot be read: %1$s</string>
+    <string name="bk_restore_go">Restore</string>
+    <string name="bk_channel">Backup in progress</string>
+    <string name="bk_channel_done">Backup finished</string>
+</resources>

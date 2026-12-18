@@ -132,7 +132,7 @@ class Importer(
         require(sources.isNotEmpty()) { "nothing to import" }
         if (sources.any { it.name.endsWith(".aessvm", true) }) {
             if (sources.size > 1) throw LocalizedIOException("a VM archive cannot be imported together with other files", R.string.imp_archive_alone)
-            return app.aemu.core.VmArchiveStorage.restore(ctx, sources[0].uri) { path ->
+            return app.aemu.core.VmArchiveStorage.restore(ctx, sources[0].uri, keepId = true) { path ->
                 if (cancelled) throw IOException("cancelled")
                 onProgress(lt(R.string.imp_restoring, path), -1f)
             }.also { onProgress(lt(R.string.import_ready), 1f) }
