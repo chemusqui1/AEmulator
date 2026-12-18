@@ -35,6 +35,7 @@ jobs:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # Mapped at job level so the signing step can test it in `if:` (secrets are not allowed directly in if).
       SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+      DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -77,6 +78,21 @@ jobs:
           test -s keystore.jks && test -s keystore.properties
           echo "Release signing enabled."
 
+      - name: Decode debug keystore (optional)
+        if: env.DEBUG_KEYSTORE_BASE64 != ''
+        run: |
+          set -euo pipefail
+          # Android's standard debug keystore: its passwords and alias are the well-known defaults.
+          printf '%s' "$DEBUG_KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/debug.jks"
+          {
+            echo "storeFile=debug.jks"
+            echo "storePassword=android"
+            echo "keyAlias=androiddebugkey"
+            echo "keyPassword=android"
+          } > debug-keystore.properties
+          test -s debug.jks
+          echo "Debug signing with the shared key enabled."
+
       - name: Unit tests + debug/release APKs
         run: |
           set -euo pipefail
@@ -102,6 +118,11 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk dist/OneAEmu-debug.apk
           release_apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
           test -n "$release_apk"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            # A published release must be installable: refuse an unsigned release APK.
+            "$ANDROID_HOME"/build-tools/37.0.0/apksigner verify "$release_apk" || {
+              echo "::error::The release APK is not signed. Set the SIGNING_* secrets before tagging."; exit 1; }
+          fi
           # The in-app updater only accepts names ending in -app.aemu.one.apk (UpdateAssetPolicy.matches).
           cp "$release_apk" dist/OneAEmu-app.aemu.one.apk
           ls -lh dist/

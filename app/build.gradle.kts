@@ -21,6 +21,14 @@ val signProps = Properties().apply {
 }
 val canSign = signProps.getProperty("storeFile")?.let { rootProject.file(it).isFile } == true
 
+// Debug signing (OneAEmu, 2026-12-18): debug-keystore.properties in the root (not in git) picks
+// the debug key, so CI debug builds install over local ones; without it Android's default debug
+// key is used. Debug builds never take the release key.
+val debugSignProps = Properties().apply {
+    rootProject.file("debug-keystore.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+val canSignDebug = debugSignProps.getProperty("storeFile")?.let { rootProject.file(it).isFile } == true
+
 // Engine guest files: every kernel carries its own copy of most of them (473 MB, 110 MB of it different, all stored
 // uncompressed because of their names). The APK gets each content once, compressed, as assets/blobs/<sha1>, plus
 // assets/engines.idx ("path<TAB>sha1<TAB>size"); the app reads them through core/EngineAssets.kt
@@ -107,6 +115,12 @@ android {
             keyAlias = signProps.getProperty("keyAlias")
             keyPassword = signProps.getProperty("keyPassword")
         }
+        if (canSignDebug) create("sharedDebug") {
+            storeFile = rootProject.file(debugSignProps.getProperty("storeFile"))
+            storePassword = debugSignProps.getProperty("storePassword")
+            keyAlias = debugSignProps.getProperty("keyAlias")
+            keyPassword = debugSignProps.getProperty("keyPassword")
+        }
     }
 
     buildTypes {
@@ -116,8 +130,7 @@ android {
         }
         debug {
             applicationIdSuffix = ""
-            // тот же ключ, что у релиза: отладочная сборка ставится поверх без потери образов
-            if (canSign) signingConfig = signingConfigs.getByName("release")
+            if (canSignDebug) signingConfig = signingConfigs.getByName("sharedDebug")
         }
     }
 

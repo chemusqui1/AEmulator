@@ -13,6 +13,7 @@ __pycache__/
 # ключи подписи — никогда не в репозиторий
 keystore/
 keystore.properties
+debug-keystore.properties
 *.jks
 *.keystore
 
