@@ -10390,7 +10390,9 @@ val db = settingsDb()
         if (targets.isEmpty()) return
         var xml = runCatching { f.readText() }.getOrNull() ?: return
         var changed = false
+        googleNameOnly(xml)?.let { xml = it; changed = true }
         for (p in targets) {
+            if (p == GSF_LOGIN && nameOnlyLogin) continue
             // Added for OneAEmu (2026-12-17): on 4.4 the Google sign-in is also blocked (hidden), not only disabled. Samsung's
             // 4.4 setup wizard (Galaxy S5 G900F) decides whether its "google_name_setup" step exists with
             // getApplicationInfo(), which still answers for a disabled package: it then started the missing NameActivity,
@@ -10409,6 +10411,47 @@ val db = settingsDb()
             }
         }
         if (changed) runCatching { f.writeText(xml); log("legacy Google login disabled: ${targets.joinToString()}") }
+    }
+
+    private val GSF_LOGIN = "com.google.android.gsf.login"
+    private var nameOnlyLogin = false
+
+    /**
+     * Added for OneAEmu (2026-12-18): Samsung's 4.1 - 4.3 setup wizard (Galaxy S III Mini 4.1.2, Galaxy S4 4.2.2, Galaxy S III 4.3)
+     * goes from "Google y su ubicación" straight to the Google name screen, com.google.android.gsf.login/.NameActivity, with no
+     * step to leave it out (the CscFeature skip list and the blocked package only exist from 4.4). With the package switched off
+     * the wizard got ActivityNotFoundException: the 4.1 wizard closed, the 4.2 and 4.3 ones went back to the location screen
+     * for ever. The package stays on with only its name screens (asked "localOnly", they keep the name on the phone); every
+     * other component, the sign-in and the account authenticator included, is switched off. Returns the new
+     * package-restrictions.xml, or null when nothing changes.
+     */
+    private fun googleNameOnly(xml: String): String? {
+        if (img.api !in 16..18 || !isSamsungFirmware()) return null
+        val apk = listOf("system/app/GoogleLoginService.apk", "system/app/GoogleLoginService/GoogleLoginService.apk")
+            .map { File(root, it) }.firstOrNull { it.isFile } ?: return null
+        val keep = setOf("$GSF_LOGIN.NameActivity", "$GSF_LOGIN.BadNameActivity")
+        val components = runCatching {
+            java.util.zip.ZipFile(apk).use { z ->
+                val e = z.getEntry("AndroidManifest.xml") ?: return null
+                val els = app.aemu.importer.BinaryXml.elements(z.getInputStream(e).use { it.readBytes() },
+                    "manifest", "activity", "activity-alias", "service", "receiver", "provider")
+                val pkg = els.firstOrNull { it.name == "manifest" }?.attributes?.get("package")?.text ?: GSF_LOGIN
+                els.filter { it.name != "manifest" }.mapNotNull { it.attributes["name"]?.text }.map { n ->
+                    when { n.startsWith(".") -> pkg + n; '.' !in n -> "$pkg.$n"; else -> n }
+                }.distinct()
+            }
+        }.getOrNull() ?: return null
+        if (keep.none { it in components }) return null
+        nameOnlyLogin = true
+        val off = components.filter { it !in keep }
+        val entry = "    <pkg name=\"$GSF_LOGIN\">\n        <disabled-components>\n" +
+            off.joinToString("") { "            <item name=\"$it\" />\n" } + "        </disabled-components>\n    </pkg>\n"
+        val old = Regex("[ \\t]*<pkg name=\"${Regex.escape(GSF_LOGIN)}\"[^>]*?(/>|>.*?</pkg>)\\s*", RegexOption.DOT_MATCHES_ALL)
+        val m = old.find(xml)
+        if (m != null && !m.value.contains("enabled=\"2\"") && off.all { m.value.contains("\"$it\"") }) return null
+        val out = (if (m != null) xml.removeRange(m.range) else xml).replace("</package-restrictions>", entry + "</package-restrictions>")
+        log("google: Samsung's 4.1-4.3 setup wizard keeps the Google name screen; the sign-in stays off (${off.size} components)")
+        return out
     }
 
     /** a 32-bit non-PIE executable with a loadable segment below 0x10000 (static Android programs start at 0x8000) */
