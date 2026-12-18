@@ -1395,6 +1395,11 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         if (s.radio && !cdmaPlan.cdma) {
             overrides["ril.ICC_TYPE"] = if (ril.simPresent) "2" else "0"
             if (secondaryRil != null) overrides["ril.ICC_TYPE2"] = if (secondaryRil.simPresent) "2" else "0"
+            // Added for OneAEmu (2026-12-18): from 5.0 a per-slot property is one comma-separated list (TelephonyManager.getTelephonyProperty).
+            // The SIM card manager of the Galaxy A5 2017 (6.0.1, SimSettingMgr) read slot 2 of ril.ICC_TYPE as 0: "No SIM card", and the
+            // preferred SIM for calls and messages could not be changed.
+            if (secondaryRil != null && img.api >= 21)
+                overrides["ril.ICC_TYPE"] = (if (ril.simPresent) "2" else "0") + "," + (if (secondaryRil.simPresent) "2" else "0")
         }
         if (s.radio && ril.modernHal) overrides["ro.telephony.default_network"] = NetworkType.preferredMode(NetworkType.NR_NSA).toString()
         // CDMA off: lteOnCdmaDevice stays 0 even if a guest init script sets it
