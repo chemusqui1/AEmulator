@@ -11890,11 +11890,15 @@ val db = settingsDb()
          * Modified for OneAEmu (2026-12-17): 6.0 left out. No 6.0 tree had got the wrapper (the libui probe missed the Galaxy S5's), and
          * with it the 6.0.1 SurfaceFlinger of the S5 drew every full-screen window black (wallpaper, launcher, Settings, the lock screen)
          * although the frames were in the host's buffers; the status bar and dialogs showed. 6.0 keeps the read-back path.
+         * Modified for OneAEmu (2026-12-18): 6.0 back in. That SurfaceFlinger (Qualcomm's ExSurfaceFlinger/ExLayer) read the size
+         * word of the default gralloc's handle as Qualcomm's private flags and took windows whose buffer size had 0x2000 in it
+         * (external-only) off the screen; the wrapper now gives such buffers a size without those bits (gralloc_wrap.c).
+         * S5 6.0.1 home swipes 15.8 -> 53.8 fps.
          */
         private const val KK_META_GRALLOC = "engines/kk/gralloc.meta.so"
         private const val KK_META_GRALLOC_48 = "engines/kk/gralloc.meta48.so"
         private const val KK_REAL_GRALLOC = "system/lib/libgralloc_aosp.so"
-        private val KK_META_GRALLOC_APIS = 19..22
+        private val KK_META_GRALLOC_APIS = 19..23
         /** the real folder behind a guest "oat" link, see shelterOat */
         private const val OAT_HIDDEN = ".aemu-odex"
         /** suffix of the copies in system/.aemu-oat */

@@ -248,6 +248,24 @@ typedef int (*free_fn)(struct alloc_device *d, const void *handle);
 #define REAL_FREE(r) ((r)->free)
 #define FIRST_FWD 0
 #endif
+/* A Qualcomm-flavoured SurfaceFlinger (Samsung Galaxy S5, 6.0: its ExSurfaceFlinger and ExLayer) reads every buffer's handle
+ * as a Qualcomm one, and the word it takes for the flags is where the default gralloc keeps the size. A size with 0x2000 in it
+ * (PRIV_FLAGS_EXTERNAL_ONLY) takes the window off the screen, 0x01000000 (PRIV_FLAGS_SECURE_DISPLAY) leaves that window alone
+ * on it, 0x40 (PRIV_FLAGS_INTERNAL_ONLY) keeps it off other displays. The note's rows changed the sizes of the wallpaper and the
+ * status bar (1960x1921 and 1088x73 pixels) to ones with 0x2000: both stayed black. Such a buffer gets more rows until its size
+ * has none of these bits; the picture keeps its own height (the note says it), only the unused end of the buffer grows. */
+#define QCOM_FLAG_BITS 0x01002040u
+static int size_clashes(const void *handle) {
+    const struct rgb_note_handle *p = handle;
+    return p && p->version == 12 && p->num_fds == 1 && p->num_ints >= 6 && p->magic == 0x3141592 && ((unsigned)p->size & QCOM_FLAG_BITS);
+}
+static unsigned next_clean_size(unsigned size) {
+    while (size & QCOM_FLAG_BITS) {
+        unsigned x = size & QCOM_FLAG_BITS;
+        size = (size | ((x & (0u - x)) - 1)) + 1;   /* carry past the lowest of them */
+    }
+    return size;
+}
 static int alloc_any(struct alloc_device *r, int w, int h, int format, int usage, const void **handle, int *stride) {
     int unused = 0;
     if (format == HAL_PIXEL_FORMAT_IMPLEMENTATION_DEFINED) format = HAL_PIXEL_FORMAT_RGBA_8888;
@@ -270,7 +288,18 @@ static int alloc_any(struct alloc_device *r, int w, int h, int format, int usage
     if (format >= 1 && format <= 5 && !(usage & 0x1000 /* HW_FB: the framebuffer's own pages */) && w > 0 && h > 0) {
         /* an RGB buffer: rows are added for the note the hwcomposer reads the buffer's shape from (note.h) */
         long bpr = ((long)w * (format == 4 ? 2 : format == 3 ? 3 : 4) + 3) & ~3L;
-        int e = REAL_ALLOC(r)(r, w, h + (int)(((EXTRA ? EXTRA : (long)sizeof(struct rgb_note)) + bpr - 1) / bpr), format, usage, handle, stride);
+        int rows = h + (int)(((EXTRA ? EXTRA : (long)sizeof(struct rgb_note)) + bpr - 1) / bpr);
+        int e = REAL_ALLOC(r)(r, w, rows, format, usage, handle, stride);
+        for (int tries = 0; !e && tries < 8 && size_clashes(*handle); tries++) {
+            long row_bytes = (long)*stride * (format == 4 ? 2 : format == 3 ? 3 : 4);
+            unsigned want = next_clean_size((unsigned)((const struct rgb_note_handle *)*handle)->size);
+            int more = row_bytes > 0 ? (int)((want + row_bytes - 1) / row_bytes) : rows + 1;
+            if (more <= rows) more = rows + 1;
+            REAL_FREE(r)(r, *handle);
+            *handle = 0;
+            rows = more;
+            e = REAL_ALLOC(r)(r, w, rows, format, usage, handle, stride);
+        }
         struct rgb_note *n = e ? 0 : rgb_note_at(*handle);
         if (n) { n->magic = RGB_NOTE; n->w = w; n->h = h; n->stride = *stride; n->format = format; }
         return e;
