@@ -63,4 +63,18 @@ class ImportAutoConfigTest {
         assertEquals(listOf("PHE", "CYO"), seen)
         assertEquals("CYO", code(asked))
     }
+
+    @Test
+    fun localeAndZoneArePresetOnlyWhenAbsent() {
+        val root = kotlin.io.path.createTempDirectory("acroot").toFile()
+        try {
+            val prop = java.io.File(root, "data/property").apply { mkdirs() }
+            java.io.File(prop, "persist.sys.language").writeText("hy")
+            ImportAutoConfig.presetLocale(root, 19, java.util.Locale("es", "ES"), "Europe/Madrid")
+            assertEquals("hy", java.io.File(prop, "persist.sys.language").readText())
+            assertEquals("ES", java.io.File(prop, "persist.sys.country").readText())
+            assertEquals("Europe/Madrid", java.io.File(prop, "persist.sys.timezone").readText())
+            assertFalse(java.io.File(prop, "persist.sys.locale").exists())
+        } finally { root.deleteRecursively() }
+    }
 }

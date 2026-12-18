@@ -155,7 +155,8 @@ class Analyzer(private val ctx: Context, private val paths: VmPaths, private val
         // Added for OneAEmu (2026-12-18): the model's own screen (up to 1080p), its radios and the SIMs of its CSC
         val settings = if (!legacy && api >= 14 && app.aemu.AppPrefs.importAutoConfig(ctx)) runCatching {
             app.aemu.core.ImportAutoConfig.apply(plainSettings, root, all["ro.sf.lcd_density"]?.trim()?.toIntOrNull(),
-                all["ro.build.characteristics"], host.second, all, api)
+                all["ro.build.characteristics"], host.second, all, api,
+                java.util.Locale.getDefault().country.takeIf { it.length == 2 }, app.aemu.core.ImportAutoConfig.hostSim(ctx))
         }.getOrDefault(plainSettings) else plainSettings
 
         writePropsTemplate(deflt, build, api, engine, rc.setprops, arch, buildWins)

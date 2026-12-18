@@ -10,9 +10,13 @@ import java.io.File
  *    density pairs), at most 1080x1920: a 1440x2560 panel (640 dpi) gets 1080x1920 at 480 dpi.
  *  - Wi-Fi, Bluetooth, GPS and NFC: switched on when the firmware declares the hardware (a <feature> in
  *    system/etc/permissions); the engine still leaves off what it cannot emulate for that release.
- *  - SIM: the first carrier of the CSC's customer.xml (<NetworkInfo>: MCCMNC + NetworkName), the second one for slot 2.
+ *  - SIM: the first carrier of the CSC's customer.xml (<NetworkInfo>: MCCMNC + NetworkName), the second one for slot 2,
+ *    when the CSC is of the phone's own country; else the phone's own carrier (the guest takes its time zone from the SIM).
  *  - mobile network: 4G (LTE) when the firmware's default network mode includes LTE (ro.telephony.default_network 8 and
- *    up), else 3G (HSPA+); baseband version: the firmware's own build (ro.build.PDA on Samsung), as Settings > About shows it.
+ *    up) or its product name says LTE, else 3G (HSPA+); baseband version: the firmware's own build (ro.build.PDA on Samsung), as Settings > About shows it.
+ *
+ *  - language and time zone: the phone's own (persist.sys.language / country / timezone, and persist.sys.locale from 7.0),
+ *    see [presetLocale].
  *
  * Only new imports get this; an image already in the library keeps its settings.
  */
@@ -89,6 +93,11 @@ object ImportAutoConfig {
         return out
     }
 
+    /** The country (ISO code) of the CSC installed under [root], from others.xml or customer.xml; null without one. */
+    fun cscCountry(root: File): String? = listOf("others.xml", "customer.xml").firstNotNullOfOrNull { f ->
+        runCatching { Regex("<CountryISO>\\s*([A-Za-z]{2})\\s*<").find(File(root, "system/csc/$f").readText())?.groupValues?.get(1) }.getOrNull()
+    }
+
     /** The carriers of the CSC installed under [root] (system/csc/customer.xml); empty without one. */
     fun carriers(root: File): List<SimCard> =
         runCatching { carriers(File(root, "system/csc/customer.xml").readText()) }.getOrDefault(emptyList())
@@ -98,10 +107,13 @@ object ImportAutoConfig {
      * size fits under the phone's own [hostHeight] with [DefaultResolution.MARGIN] to spare), radios, and SIMs.
      */
     fun apply(s: VmSettings, root: File, density: Int?, characteristics: String?, hostHeight: Int,
-              props: Map<String, String> = emptyMap(), api: Int = 0): VmSettings {
+              props: Map<String, String> = emptyMap(), api: Int = 0, hostCountry: String? = null,
+              hostSim: SimCard? = null): VmSettings {
         var out = s
         if (out.radio && api >= 14 && out.cdma != true) {
-            val lte = (props["ro.telephony.default_network"]?.trim()?.toIntOrNull() ?: -1) >= 8
+            // (Samsung's LTE models of 4.x set no default network mode, but say LTE in their product name: jfltexx, kltexx)
+            val lte = (props["ro.telephony.default_network"]?.trim()?.toIntOrNull() ?: -1) >= 8 ||
+                listOf("ro.product.name", "ro.product.device").any { props[it]?.contains("lte", true) == true }
             out = out.copy(networkType = if (lte) NetworkType.LTE else NetworkType.HSPAP)
         }
         props["ro.build.PDA"]?.trim()?.takeIf { it.isNotEmpty() && out.baseband.isBlank() }?.let {
@@ -117,10 +129,48 @@ object ImportAutoConfig {
             gps = out.gps || GPS in f,
             nfc = out.nfc || NFC in f,
         )
-        val sims = carriers(root)
+        // the CSC's carriers only when the CSC is of the phone's own country: a SIM of another country (MCC) makes the guest
+        // set that country's time zone (Galaxy S4 KSA with STC: Saudi time). Else the phone's own carrier [hostSim], as a phone
+        // bought abroad with a local SIM (a blank SIM is no help: it takes the first operator of the APN list, a Greek one, and
+        // the guest went to Athens time).
+        val csc = carriers(root)
+        val sameCountry = hostCountry == null || cscCountry(root)?.equals(hostCountry, true) == true
+        val sims = when {
+            sameCountry || hostSim == null -> csc
+            else -> listOf(hostSim) + csc.filter { it.mcc == hostSim.mcc && it.mnc != hostSim.mnc }
+        }
         if (sims.isNotEmpty()) {
             out = out.copy(sim = sims[0], sim2 = if (out.dualSim) (sims.getOrNull(1) ?: sims[0]) else out.sim2)
         }
         return out
     }
+
+    /**
+     * The guest starts in the phone's language: persist.sys.language / persist.sys.country (and persist.sys.locale, which 7.0+
+     * reads) are written where [PropService] loads the saved persistent properties from, unless the guest already has them.
+     * Without them a Samsung firmware with a CSC language list picks its own: the Galaxy Trend's OJV package (TUR) came up
+     * in Armenian, the first language of the setup wizard's list.
+     */
+    fun presetLocale(root: File, api: Int, locale: java.util.Locale, timeZone: String? = java.util.TimeZone.getDefault().id) {
+        val lang = locale.language.takeIf { it.length in 2..3 } ?: return
+        val dir = File(root, "data/property")
+        dir.mkdirs()
+        fun put(name: String, value: String) {
+            val f = File(dir, name)
+            if (!f.exists()) f.writeText(value)
+        }
+        put("persist.sys.language", lang)
+        if (locale.country.length == 2) put("persist.sys.country", locale.country)
+        if (api >= 24) put("persist.sys.locale", locale.toLanguageTag())
+        // The phone's zone: with no zone yet the guest takes the first operator of its APN list (Greek on many CSCs).
+        if (timeZone != null && '/' in timeZone) put("persist.sys.timezone", timeZone)
+    }
+
+    /** The phone's own carrier as a guest SIM (MCC-MNC and name of its SIM, else of its network); null without one. */
+    fun hostSim(ctx: android.content.Context): SimCard? = runCatching {
+        val tm = ctx.getSystemService(android.telephony.TelephonyManager::class.java) ?: return null
+        val (code, name) = listOf(tm.simOperator to tm.simOperatorName, tm.networkOperator to tm.networkOperatorName)
+            .firstOrNull { it.first?.length in 5..6 && it.first.all { c -> c.isDigit() } } ?: return null
+        SimCard(present = true, operator = SimCard.cleanOperator(name.orEmpty()), mcc = code.take(3), mnc = code.drop(3))
+    }.getOrNull()
 }

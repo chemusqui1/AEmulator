@@ -3,7 +3,7 @@
 <resources>
     <string name="ac_title">Import</string>
     <string name="ac_auto">Set up from the firmware</string>
-    <string name="ac_auto_sub">A new machine takes the model\'s own screen (up to 1080p), its Wi-Fi, Bluetooth, GPS and NFC, its mobile network and a SIM of its carrier package (CSC). Off: the defaults of earlier versions.</string>
+    <string name="ac_auto_sub">A new machine takes the model\'s own screen (up to 1080p), its Wi-Fi, Bluetooth, GPS and NFC, its mobile network and your phone\'s language. Its SIM is a carrier of its CSC when the CSC is of your country, else your phone\'s carrier. Off: the defaults of earlier versions.</string>
     <string name="ac_dual_title">Dual SIM model</string>
     <string name="ac_dual_text">%1$s takes two SIMs. Set up both (%2$s and %3$s) or only the first one? It can be changed later in the machine\'s settings.</string>
     <string name="ac_dual_two">Two SIMs</string>

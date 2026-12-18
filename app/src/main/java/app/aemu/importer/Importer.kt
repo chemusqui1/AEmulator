@@ -1006,7 +1006,8 @@ class Importer(
                     } })
             }
             val n = CscImport.apply(root, csc)
-            log("csc: $n files from ${f.name} installed into /system/csc")
+            val code = csc["system/csc/sales_code.dat"]?.let { String(it, Charsets.UTF_8).trim() }
+            log("csc: $n files from ${f.name} installed into /system/csc (sales code $code, file name suggests ${CscImport.salesCodesIn(sourceName)})")
         } catch (t: Throwable) {
             if (cancelled) throw t
             log("csc: skipped ${f.name} (${t.message ?: t.javaClass.simpleName})")

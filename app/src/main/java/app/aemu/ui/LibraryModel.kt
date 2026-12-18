@@ -75,7 +75,7 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
             val log = ArrayList<String>()
             val imp = Importer(ctx,
                 onProgress = { step, p -> _import.value = _import.value.copy(step = step, progress = if (p >= 0) p else _import.value.progress.takeIf { it >= 0 } ?: -1f) },
-                log = { s -> log.add(s); _import.value = _import.value.copy(log = log.takeLast(50)) })
+                log = { s -> log.add(s); android.util.Log.i("aemu-import", s); _import.value = _import.value.copy(log = log.takeLast(50)) })
             imp.chooser = PartitionChooser { prompt -> ask(prompt) }
             importer = imp
             try {
@@ -89,6 +89,9 @@ class LibraryModel(app: Application) : AndroidViewModel(app) {
                     mouse = d.mouse, keyboard = d.keyboard, keypad = d.keypad, spen = d.spen, gamepad = d.gamepad,
                     keepScreenOn = d.keepScreenOn, showLed = d.showLed))
                 if (img != raw) ImageStore.save(ctx, img)
+                // OneAEmu (2026-12-18): a new machine speaks the phone's language from its first boot
+                if (!names.any { it.endsWith(".aessvm", true) } && app.aemu.AppPrefs.importAutoConfig(ctx))
+                    runCatching { app.aemu.core.ImportAutoConfig.presetLocale(VmPaths(ctx, img.id).root, img.api, java.util.Locale.getDefault()) }
                 _import.value = _import.value.copy(active = false, done = img, step = lctx.getString(R.string.import_ready), progress = 1f,
                     dualSimAsk = img.takeIf { it.settings.dualSim && app.aemu.AppPrefs.importAutoConfig(ctx) })
                 if (deleteWhenDone) uris.forEach { u -> if (u.scheme == "file") u.path?.let { java.io.File(it).delete() } }
