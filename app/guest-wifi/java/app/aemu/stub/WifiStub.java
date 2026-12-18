@@ -127,17 +127,22 @@ public final class WifiStub {
      * process name the guest set.
      */
     private static boolean systemUiStarted() {
+        return systemUiPid() > 0;
+    }
+
+    /** System UI's process id, 0 while it has none (asked from ActivityManager, see [systemUiStarted]) */
+    private static int systemUiPid() {
         try {
             Object am = Refl.activityManager();
             Object list = am == null ? null : am.getClass().getMethod("getRunningAppProcesses").invoke(am);
-            if (!(list instanceof java.util.List)) return false;
+            if (!(list instanceof java.util.List)) return 0;
             for (Object info : (java.util.List<?>) list) {
                 Object name = info == null ? null : info.getClass().getField("processName").get(info);
-                if ("com.android.systemui".equals(name)) return true;
+                if ("com.android.systemui".equals(name)) return info.getClass().getField("pid").getInt(info);
             }
         } catch (Throwable ignored) {
         }
-        return false;
+        return 0;
     }
 
     private static boolean bootCompleted() {
@@ -176,7 +181,15 @@ public final class WifiStub {
         // system_server died while booting. Nothing outside system_server asks for "wifi" before System UI.
         boolean holdName = Refl.SDK >= 21 && Refl.SDK < 26;
         if (holdName) Refl.log("\"wifi\" is left to the framework's own service until System UI starts");
+        // Added for OneAEmu (2026-12-18): 4.x registers the framework's own WifiService over ours while it boots. System UI,
+        // started in that moment (Galaxy J1 SM-J100H, 4.4.4), kept the framework's service for good: its quick-settings
+        // tile switched a Wi-Fi that does not exist while Settings worked. Until System UI runs, the name is checked ten times
+        // a second; a System UI that started before the name came back is restarted once, and then fetches ours.
+        boolean early = Refl.SDK >= 14 && Refl.SDK < 21 && svc != null;
+        int uiPid = 0;
+        boolean uiRestarted = false;
         for (;;) {
+            if (early && uiPid == 0) uiPid = systemUiPid();
             if (holdName && (systemUiStarted() || System.currentTimeMillis() - started > 300000L)) {
                 holdName = false;
                 Refl.log("System UI started: taking \"wifi\"");
@@ -190,6 +203,11 @@ public final class WifiStub {
                     if (!ours) {
                         if (takeovers++ == 0) Refl.log("service \"wifi\" registered");
                         else if (takeovers <= 3) Refl.log("service \"wifi\" taken back from the framework's own");
+                        if (takeovers > 1 && early && !uiRestarted && uiPid > 0) {
+                            uiRestarted = true;
+                            Refl.log("System UI (pid " + uiPid + ") started with the framework's own \"wifi\": restarted");
+                            android.os.Process.killProcess(uiPid);
+                        }
                     } else if (forced++ < 3) {
                         Refl.log("service \"wifi\" registered again; the check said it is ours (" + (seen == null ? "null" : ((Object) seen).getClass().getName()) + ")");
                     }
@@ -231,7 +249,7 @@ public final class WifiStub {
             // Modified for OneAEmu (2026-12-17): while the name is held, look ten times a second. Samsung's 7.0 System UI
             // (Galaxy S6 G920F) fetched "wifi" within the half second it took to notice it, so its quick-settings tile
             // switched the framework's own service, which has no chip: the tile stayed grey and the system crashed.
-            Thread.sleep(holdName ? 100L : agentDone ? 1000L : 500L);
+            Thread.sleep(holdName || (early && uiPid == 0 && System.currentTimeMillis() - started < 300000L) ? 100L : agentDone ? 1000L : 500L);
         }
     }
 
