@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import app.aemu.R
@@ -127,6 +129,31 @@ fun SeslRadioButton(selected: Boolean, onClick: (() -> Unit)?, enabled: Boolean 
             if (v.isChecked != selected) v.isChecked = selected
             v.isEnabled = enabled
             v.isClickable = onClick != null
+        },
+    )
+}
+
+/**
+ * SESL's own animated circular spinner ([androidx.appcompat.widget.SeslProgressBar] with Samsung One UI's
+ * dual-color 4-dot `@drawable/sesl_progress` animation) in Compose.
+ */
+@Composable
+fun SeslProgressSpinner(modifier: Modifier = Modifier, tint: androidx.compose.ui.graphics.Color? = null) {
+    val hostIsSesl = LocalSeslHost.current
+    AndroidView(
+        modifier = modifier.defaultMinSize(minWidth = 36.dp, minHeight = 36.dp),
+        factory = { ctx ->
+            val themed = if (hostIsSesl) ctx else androidx.appcompat.view.ContextThemeWrapper(ctx, R.style.Theme_OneAEmu)
+            androidx.appcompat.widget.SeslProgressBar(themed, null, android.R.attr.progressBarStyle).apply {
+                isIndeterminate = true
+                minWidth = 0
+                minHeight = 0
+                maxWidth = Int.MAX_VALUE
+                maxHeight = Int.MAX_VALUE
+            }
+        },
+        update = { v ->
+            v.indeterminateTintList = tint?.let { android.content.res.ColorStateList.valueOf(it.toArgb()) }
         },
     )
 }

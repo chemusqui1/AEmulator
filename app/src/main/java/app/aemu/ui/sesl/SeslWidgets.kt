@@ -417,3 +417,25 @@ fun FilterChip(
         interactionSource = interactionSource,
     )
 }
+
+/**
+ * Drop-in CircularProgressIndicator: renders Samsung One UI's native animated 4-dot spinner
+ * ([androidx.appcompat.widget.SeslProgressBar]) when running under One UI.
+ */
+@Composable
+fun CircularProgressIndicator(
+    modifier: Modifier = Modifier,
+    color: Color = androidx.compose.material3.ProgressIndicatorDefaults.circularColor,
+    strokeWidth: Dp = androidx.compose.material3.ProgressIndicatorDefaults.CircularStrokeWidth,
+    trackColor: Color = androidx.compose.material3.ProgressIndicatorDefaults.circularIndeterminateTrackColor,
+    strokeCap: androidx.compose.ui.graphics.StrokeCap = androidx.compose.material3.ProgressIndicatorDefaults.CircularIndeterminateStrokeCap,
+    gapSize: Dp = androidx.compose.material3.ProgressIndicatorDefaults.CircularIndicatorTrackGapSize,
+) {
+    if (LocalSeslHost.current || LocalOneUiLook.current) {
+        val defaultColor = androidx.compose.material3.ProgressIndicatorDefaults.circularColor
+        val customTint = color.takeIf { it != defaultColor && it != MaterialTheme.colorScheme.primary }
+        app.aemu.ui.SeslProgressSpinner(modifier = modifier, tint = customTint)
+    } else {
+        androidx.compose.material3.CircularProgressIndicator(modifier, color, strokeWidth, trackColor, strokeCap, gapSize)
+    }
+}

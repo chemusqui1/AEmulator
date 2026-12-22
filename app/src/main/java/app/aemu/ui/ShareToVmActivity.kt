@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import app.aemu.ui.sesl.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
+import app.aemu.ui.sesl.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import app.aemu.ui.sesl.ListItem
 import androidx.compose.material3.ListItemDefaults
