@@ -39,7 +39,7 @@ import androidx.compose.material.icons.rounded.Edit
 import app.aemu.ui.sesl.AlertDialog
 import app.aemu.ui.sesl.DropdownMenu
 import app.aemu.ui.sesl.DropdownMenuItem
-import androidx.compose.material3.FilterChip
+import app.aemu.ui.sesl.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton

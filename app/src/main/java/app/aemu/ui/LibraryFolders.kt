@@ -2,12 +2,14 @@
 package app.aemu.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -67,33 +69,42 @@ internal fun FolderHeader(
     val colors = MaterialTheme.colorScheme
     Card(
         onClick = onToggle,
-        shape = MaterialTheme.shapes.extraLarge,
-        colors = CardDefaults.cardColors(containerColor = if (hovered) colors.primaryContainer else colors.secondaryContainer),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (hovered) colors.primaryContainer else colors.surfaceContainer,
+        ),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                if (folder.open) Icons.Rounded.FolderOpen else Icons.Rounded.Folder, null,
-                tint = if (hovered) colors.onPrimaryContainer else colors.onSecondaryContainer,
-            )
+        Row(Modifier.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.foundation.layout.Box(
+                Modifier.size(40.dp)
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))
+                    .background(if (hovered) colors.primary else colors.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    if (folder.open) Icons.Rounded.FolderOpen else Icons.Rounded.Folder, null,
+                    tint = if (hovered) colors.onPrimary else colors.onPrimaryContainer,
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(folder.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    color = colors.onSecondaryContainer)
+                    color = colors.onSurface)
                 Text(
                     if (folder.roms.isEmpty()) stringResource(R.string.folder_empty)
                     else ctx.resources.getQuantityString(R.plurals.folder_roms, folder.roms.size, folder.roms.size),
-                    style = MaterialTheme.typography.bodySmall, color = colors.onSecondaryContainer.copy(alpha = 0.75f),
+                    style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
                 Icons.Rounded.ExpandMore,
                 stringResource(if (folder.open) R.string.folder_close else R.string.folder_open),
-                tint = colors.onSecondaryContainer, modifier = Modifier.rotate(arrow),
+                tint = colors.onSurfaceVariant, modifier = Modifier.rotate(arrow),
             )
             androidx.compose.foundation.layout.Box {
-                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.menu), tint = colors.onSecondaryContainer) }
+                IconButton(onClick = { menu = true }) { Icon(Icons.Rounded.MoreVert, stringResource(R.string.menu), tint = colors.onSurfaceVariant) }
                 if (LocalSeslHost.current) SeslPopup(menu, { menu = false }, listOf(
                     stringResource(R.string.folder_rename) to { menu = false; onRename() },
                     stringResource(R.string.folder_delete) to { menu = false; onDelete() },

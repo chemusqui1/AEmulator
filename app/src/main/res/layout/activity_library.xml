@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Added for OneAEmu on 2026-12-16: One UI shell of the library; the machines themselves stay a Compose grid / list -->
-<FrameLayout
+<!-- One UI 8.5/9 SESL shell of the library -->
+<dev.oneuiproject.oneui.layout.ToolbarLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent">
-
-<dev.oneuiproject.oneui.layout.ToolbarLayout
     android:id="@+id/toolbar_layout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -19,11 +15,3 @@
         android:layout_height="match_parent" />
 
 </dev.oneuiproject.oneui.layout.ToolbarLayout>
-
-    <!-- the add button (and its menu) above the scrolling list and the app bar; touches elsewhere pass through -->
-    <androidx.compose.ui.platform.ComposeView
-        android:id="@+id/library_fab"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent" />
-
-</FrameLayout>

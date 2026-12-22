@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +39,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -186,22 +189,29 @@ internal fun VmTabStrip(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.weight(1f).horizontalScroll(rememberScrollState())
-                        .padding(start = 12.dp, top = 4.dp, bottom = 4.dp, end = if (onHide == null) 12.dp else 4.dp).animateContentSize(),
+                        .padding(start = 12.dp, top = 6.dp, bottom = 6.dp, end = if (onHide == null) 12.dp else 4.dp).animateContentSize(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    // the library: an icon only, kept small
-                    FilterChip(
-                        selected = current == null,
-                        onClick = { if (current != null) TabNav.openHome(ctx) },
-                        label = { Icon(Icons.Rounded.Home, stringResource(R.string.tab_home), Modifier.size(FilterChipDefaults.IconSize)) },
-                    )
+                    // One UI 8.5 capsule home pill
+                    val homeSelected = current == null
+                    Surface(
+                        onClick = { if (!homeSelected) TabNav.openHome(ctx) },
+                        shape = CircleShape,
+                        color = if (homeSelected) cs.primary else cs.surfaceContainerHighest,
+                        contentColor = if (homeSelected) cs.onPrimary else cs.onSurface,
+                        modifier = Modifier.height(34.dp),
+                    ) {
+                        Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Home, stringResource(R.string.tab_home), Modifier.size(18.dp))
+                        }
+                    }
                     for (tab in tabs) {
                         key(tab.ids) {
                             val selected = current != null && current in tab.ids
                             val dragName = tab.names[0]
-                            val dragBg = cs.secondaryContainer.toArgb()
-                            val dragFg = cs.onSecondaryContainer.toArgb()
+                            val dragBg = cs.primary.toArgb()
+                            val dragFg = cs.onPrimary.toArgb()
                             val dragModifier = if (allowSplitDrag && !tab.isGroup && !selected) {
                                 // press, hold and drag onto the screen: the tab's machine goes next to this window's
                                 Modifier.pointerInput(tab.id) {
@@ -213,67 +223,72 @@ internal fun VmTabStrip(
                                     )
                                 }
                             } else Modifier
-                            val statusIcon: (@Composable () -> Unit)? = when (tab.status) {
-                                VmSlots.Status.BOOTING -> {
-                                    {
-                                        val desc = stringResource(R.string.tab_status_booting)
-                                        Box(Modifier.size(InputChipDefaults.IconSize), contentAlignment = Alignment.Center) {
+                            Surface(
+                                onClick = { if (!selected) TabNav.openTab(ctx, tab) },
+                                shape = CircleShape,
+                                color = if (selected) cs.primary else cs.surfaceContainerHighest,
+                                contentColor = if (selected) cs.onPrimary else cs.onSurface,
+                                modifier = dragModifier.height(34.dp),
+                            ) {
+                                Row(
+                                    Modifier.padding(start = 12.dp, end = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    when (tab.status) {
+                                        VmSlots.Status.BOOTING -> {
+                                            val desc = stringResource(R.string.tab_status_booting)
                                             CircularProgressIndicator(
-                                                modifier = Modifier.size(16.dp).semantics { contentDescription = desc },
+                                                modifier = Modifier.size(14.dp).semantics { contentDescription = desc },
                                                 strokeWidth = 2.dp,
-                                                color = if (selected) cs.onSecondaryContainer else cs.primary,
+                                                strokeCap = StrokeCap.Round,
+                                                color = if (selected) cs.onPrimary else cs.primary,
                                             )
                                         }
+                                        VmSlots.Status.FAILED -> {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Error,
+                                                contentDescription = stringResource(R.string.tab_status_failed),
+                                                modifier = Modifier.size(16.dp),
+                                                tint = if (selected) cs.onPrimary else cs.error,
+                                            )
+                                        }
+                                        VmSlots.Status.RUNNING -> {}
                                     }
-                                }
-                                VmSlots.Status.FAILED -> {
-                                    {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Error,
-                                            contentDescription = stringResource(R.string.tab_status_failed),
-                                            modifier = Modifier.size(InputChipDefaults.IconSize),
-                                            tint = cs.error,
-                                        )
-                                    }
-                                }
-                                VmSlots.Status.RUNNING -> null
-                            }
-                            InputChip(
-                                selected = selected,
-                                onClick = { if (!selected) TabNav.openTab(ctx, tab) },
-                                modifier = dragModifier,
-                                leadingIcon = statusIcon,
-                                label = {
                                     Text(
                                         if (tab.isGroup) stringResource(R.string.tab_group_title) else TabRegistry.shortName(tab.names[0]),
-                                        maxLines = 1, softWrap = false,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp),
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false,
                                     )
-                                },
-                                trailingIcon = {
-                                    // the chip itself switches to the tab; only this icon closes it
                                     Box(
-                                        Modifier.size(24.dp).clip(CircleShape)
+                                        Modifier.size(22.dp).clip(CircleShape)
                                             .clickable { if (tab.isGroup || inSplit) TabDialogActivity.open(ctx, tab.id) else closing = tab },
                                         contentAlignment = Alignment.Center,
                                     ) {
-                                        Icon(Icons.Rounded.Close, stringResource(if (tab.isGroup) R.string.tab_split_action else R.string.tab_close), Modifier.size(InputChipDefaults.IconSize))
+                                        Icon(
+                                            Icons.Rounded.Close,
+                                            stringResource(if (tab.isGroup) R.string.tab_split_action else R.string.tab_close),
+                                            Modifier.size(15.dp),
+                                        )
                                     }
-                                },
-                            )
+                                }
+                            }
                         }
                     }
                 }
                 if (onHide != null) {
                     // tiny arrow, pinned to the right end: hides the bar and gives the screen to the machine
                     Box(
-                        Modifier.padding(end = 6.dp).size(width = 28.dp, height = 24.dp).clip(CircleShape).clickable(onClick = onHide),
+                        Modifier.padding(end = 6.dp).size(width = 30.dp, height = 28.dp).clip(CircleShape).clickable(onClick = onHide),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Rounded.KeyboardArrowUp, stringResource(R.string.tab_bar_hide), Modifier.size(18.dp), tint = cs.onSurfaceVariant)
                     }
                 }
             }
-            HorizontalDivider(color = cs.outlineVariant)
+            HorizontalDivider(color = cs.outlineVariant.copy(alpha = 0.5f))
         }
     }
 

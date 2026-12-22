@@ -109,12 +109,12 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -176,13 +176,12 @@ import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import app.aemu.ui.sesl.DropdownMenu
 import app.aemu.ui.sesl.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -255,7 +254,7 @@ object VmHost {
     }
 }
 
-open class VmActivity : ComponentActivity() {
+open class VmActivity : AppCompatActivity() {
     private lateinit var vm: GuestVm
     private val endingVm = java.util.concurrent.atomic.AtomicBoolean(false)
     private val processLifetime = android.os.Binder()
@@ -402,6 +401,8 @@ open class VmActivity : ComponentActivity() {
     override fun attachBaseContext(base: Context) = super.attachBaseContext(app.aemu.AppPrefs.wrap(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Keep SESL AppCompat views inside VM windows in dark One UI mode regardless of host library theme
+        delegate.localNightMode = AppCompatDelegate.MODE_NIGHT_YES
         super.onCreate(savedInstanceState)
         val point = android.graphics.Point()
         windowManager.defaultDisplay.getRealSize(point)
@@ -601,7 +602,13 @@ open class VmActivity : ComponentActivity() {
         cutoutView = app.aemu.core.SkinCutoutView(this).apply { visibility = View.GONE }
         root.addView(cutoutView, FrameLayout.LayoutParams(0, 0))
         applyVmTheme()
-        val overlay = ComposeView(this).apply { setContent { androidx.compose.runtime.CompositionLocalProvider(LocalOneUiLook provides true) { AemuTheme(forceDark = true) { Overlay() } } } }
+        val overlay = ComposeView(this).apply {
+            setContent {
+                CompositionLocalProvider(LocalSeslHost provides true, LocalOneUiLook provides true) {
+                    AemuTheme(forceDark = true) { Overlay() }
+                }
+            }
+        }
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         // corner grips of the resize mode: above everything, only touches that start on a grip are taken
         resizeOverlay = ScreenResizeOverlay(this).apply {
@@ -625,7 +632,11 @@ open class VmActivity : ComponentActivity() {
         root.addView(resizeOverlay, FrameLayout.LayoutParams(-1, -1))
         // the window: the tab bar on top, the machine's screen below it
         val strip = ComposeView(this).apply {
-            setContent { androidx.compose.runtime.CompositionLocalProvider(LocalOneUiLook provides true) { AemuTheme(forceDark = true) { TabBarHost() } } }
+            setContent {
+                CompositionLocalProvider(LocalSeslHost provides true, LocalOneUiLook provides true) {
+                    AemuTheme(forceDark = true) { TabBarHost() }
+                }
+            }
         }
         tabStripView = strip
         val wrapper = android.widget.LinearLayout(this).apply {
@@ -1115,22 +1126,30 @@ open class VmActivity : ComponentActivity() {
 
     @Composable
     private fun KeymapEditorBar(modifier: Modifier) {
-        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
-            contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.95f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+            modifier = modifier,
+        ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.x_km_title), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(when {
                     keymapWaitAt != null -> R.string.x_km_press
                     keymapStickMode -> R.string.x_km_stick_place
                     else -> R.string.x_km_hint
-                }), style = MaterialTheme.typography.bodySmall)
+                }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FilledTonalButton(onClick = { keymapStickMode = !keymapStickMode; keymapWaitAt = null; keymapView?.waiting = null }) {
+                    FilledTonalButton(
+                        shape = CircleShape,
+                        onClick = { keymapStickMode = !keymapStickMode; keymapWaitAt = null; keymapView?.waiting = null },
+                    ) {
                         Text(stringResource(if (keymapStickMode) R.string.cancel else R.string.x_km_stick))
                     }
                     TextButton(onClick = { setKeymap(app.aemu.core.KeyMap()) }) { Text(stringResource(R.string.x_km_clear)) }
                     Spacer(Modifier.weight(1f))
-                    Button(onClick = { finishKeymapEditor() }) { Text(stringResource(R.string.x_km_done)) }
+                    Button(shape = CircleShape, onClick = { finishKeymapEditor() }) { Text(stringResource(R.string.x_km_done)) }
                 }
             }
         }
@@ -2845,18 +2864,27 @@ open class VmActivity : ComponentActivity() {
 
             if (!showLog && (preparationMinimized || (booting && vm.screenUpAt == 0L))) {
                 val expandPreparation = if (preparationMinimized) Modifier.clickable { cardOverride = false } else Modifier
-
-                Row(
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
                     modifier = Modifier.align(Alignment.TopStart).displayCutoutPadding().statusBarsPadding().padding(8.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f))
-                        .then(expandPreparation)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+                        .then(expandPreparation),
                 ) {
-                    LoadingIndicator(Modifier.size(24.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.vm_booting_short, seconds.toInt()), style = MaterialTheme.typography.labelMedium)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.5.dp,
+                            strokeCap = StrokeCap.Round,
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.vm_booting_short, seconds.toInt()), style = MaterialTheme.typography.labelMedium)
+                    }
                 }
             }
 
@@ -2880,8 +2908,17 @@ open class VmActivity : ComponentActivity() {
                 }
                 .onSizeChanged { menuSize = it }) {
                 if (!vm.settings.hideMenuButton) {
-                    FilledTonalIconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.menu))
+                    Surface(
+                        onClick = { menu = true },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.menu), modifier = Modifier.size(20.dp))
+                        }
                     }
                 } else {
                     // Keep a stable, non-interactive dropdown anchor when the button is hidden.
@@ -3317,13 +3354,22 @@ open class VmActivity : ComponentActivity() {
                         }, onDragEnd = { navHandleOffset = snapNavHandle(navHandleOffset) })
                     }
                     .onSizeChanged { navHandleSize = it }) {
-                    FilledTonalIconButton(onClick = { navCollapsed = false }, modifier = Modifier.size(40.dp)) {
-                        Icon(when (navHandleEdge) {
-                            1 -> Icons.Rounded.KeyboardArrowDown
-                            2 -> Icons.Rounded.KeyboardArrowRight
-                            3 -> Icons.Rounded.KeyboardArrowLeft
-                            else -> Icons.Rounded.KeyboardArrowUp
-                        }, contentDescription = stringResource(R.string.nav_show))
+                    Surface(
+                        onClick = { navCollapsed = false },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.9f),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(when (navHandleEdge) {
+                                1 -> Icons.Rounded.KeyboardArrowDown
+                                2 -> Icons.Rounded.KeyboardArrowRight
+                                3 -> Icons.Rounded.KeyboardArrowLeft
+                                else -> Icons.Rounded.KeyboardArrowUp
+                            }, contentDescription = stringResource(R.string.nav_show), modifier = Modifier.size(20.dp))
+                        }
                     }
                 }
             }
@@ -3437,10 +3483,11 @@ open class VmActivity : ComponentActivity() {
         }
 
         Card(
-            modifier = Modifier.widthIn(max = 360.dp).padding(24.dp).then(interaction),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.94f),
+            modifier = Modifier.widthIn(max = 380.dp).padding(24.dp).then(interaction),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.96f),
                 contentColor = MaterialTheme.colorScheme.onSurface),
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = RoundedCornerShape(26.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
         ) {
             Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (state == GuestVm.State.FAILED) {
@@ -3451,23 +3498,27 @@ open class VmActivity : ComponentActivity() {
                     if (vm.recoveryMode) {
                         // the recovery quit: let the person read why, try again, or go on to Android
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { thread { vm.stop(); vm.boot() } }, modifier = Modifier.fillMaxWidth()) {
+                            Button(shape = CircleShape, onClick = { thread { vm.stop(); vm.boot() } }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.vm_recovery_retry))
                             }
-                            FilledTonalButton(onClick = { rebootVm(false) }, modifier = Modifier.fillMaxWidth()) {
+                            FilledTonalButton(shape = CircleShape, onClick = { rebootVm(false) }, modifier = Modifier.fillMaxWidth()) {
                                 Text(stringResource(R.string.vm_boot_system))
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(onClick = { showLog = true }) { Text(stringResource(R.string.log)) }
-                                OutlinedButton(onClick = { stopVm() }) { Text(stringResource(R.string.close)) }
+                                OutlinedButton(shape = CircleShape, onClick = { showLog = true }) { Text(stringResource(R.string.log)) }
+                                OutlinedButton(shape = CircleShape, onClick = { stopVm() }) { Text(stringResource(R.string.close)) }
                             }
                         }
                     } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { stopVm() }) { Text(stringResource(R.string.close)) }
-                        Button(onClick = { thread { vm.stop(); vm.boot() } }) { Text(stringResource(R.string.retry)) }
+                        OutlinedButton(shape = CircleShape, onClick = { stopVm() }) { Text(stringResource(R.string.close)) }
+                        Button(shape = CircleShape, onClick = { thread { vm.stop(); vm.boot() } }) { Text(stringResource(R.string.retry)) }
                     }
                 } else {
-                    LoadingIndicator(Modifier.size(64.dp))
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(48.dp),
+                        strokeWidth = 4.dp,
+                        strokeCap = StrokeCap.Round,
+                    )
                     Spacer(Modifier.height(16.dp))
                     Text(vm.img.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(vm.img.displayVersion, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -3505,32 +3556,82 @@ open class VmActivity : ComponentActivity() {
             }
         }
         val list = if (guestTab) guestLines else logLines
-        Surface(Modifier.fillMaxSize(), color = Color(0xF0101410), contentColor = Color(0xFFE2E3DD)) {
-            Column(Modifier.statusBarsPadding().navigationBarsPadding().imePadding().padding(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.log), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    IconButton(onClick = { copyLog(list.toList()) }) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.log_copy)) }
-                    IconButton(onClick = { saveZip.launch(app.aemu.core.DiagExport.suggestedName(vm)) }) {
-                        Icon(Icons.Rounded.Download, stringResource(R.string.log_export))
+        val cs = MaterialTheme.colorScheme
+        Surface(Modifier.fillMaxSize(), color = Color(0xF5010102), contentColor = cs.onSurface) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    Modifier.widthIn(max = 1040.dp).fillMaxSize()
+                        .statusBarsPadding().navigationBarsPadding().imePadding()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.log), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        IconButton(onClick = { copyLog(list.toList()) }) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.log_copy)) }
+                        IconButton(onClick = { saveZip.launch(app.aemu.core.DiagExport.suggestedName(vm)) }) {
+                            Icon(Icons.Rounded.Download, stringResource(R.string.log_export))
+                        }
+                        Spacer(Modifier.width(4.dp))
+                        Surface(
+                            onClick = onClose,
+                            shape = CircleShape,
+                            color = cs.surfaceContainerHigh,
+                            contentColor = cs.onSurface,
+                            modifier = Modifier.size(38.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Close, stringResource(R.string.close), Modifier.size(20.dp))
+                            }
+                        }
                     }
-                    FilledTonalIconButton(onClick = onClose) { Icon(Icons.Rounded.Close, stringResource(R.string.close)) }
-                }
-                Spacer(Modifier.height(8.dp))
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    SegmentedButton(selected = !guestTab, onClick = { guestTab = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) {
-                        Text(stringResource(R.string.host), maxLines = 1)
+                    Spacer(Modifier.height(10.dp))
+                    // One UI 8.5 capsule segmented switch
+                    Surface(
+                        shape = CircleShape,
+                        color = cs.surfaceContainer,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Surface(
+                                onClick = { guestTab = false },
+                                shape = CircleShape,
+                                color = if (!guestTab) cs.primary else Color.Transparent,
+                                contentColor = if (!guestTab) cs.onPrimary else cs.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).height(38.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(stringResource(R.string.host), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                }
+                            }
+                            Surface(
+                                onClick = { guestTab = true },
+                                shape = CircleShape,
+                                color = if (guestTab) cs.primary else Color.Transparent,
+                                contentColor = if (guestTab) cs.onPrimary else cs.onSurfaceVariant,
+                                modifier = Modifier.weight(1f).height(38.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(stringResource(R.string.guest_log), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
                     }
-                    SegmentedButton(selected = guestTab, onClick = { guestTab = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) {
-                        Text(stringResource(R.string.guest_log), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                val st = rememberLazyListState()
-                LaunchedEffect(list.size) { if (list.isNotEmpty()) st.scrollToItem(list.size - 1) }
-                SelectionContainer {
-                    LazyColumn(state = st, modifier = Modifier.fillMaxSize()) {
-                        items(list) { Text(it, style = Mono, color = Color(0xFFCFE8CF)) }
+                    Spacer(Modifier.height(10.dp))
+                    val st = rememberLazyListState()
+                    LaunchedEffect(list.size) { if (list.isNotEmpty()) st.scrollToItem(list.size - 1) }
+                    Surface(
+                        shape = RoundedCornerShape(26.dp),
+                        color = cs.surfaceContainer,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                    ) {
+                        SelectionContainer {
+                            LazyColumn(
+                                state = st,
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+                            ) {
+                                items(list) { Text(it, style = Mono, color = Color(0xFFD6E6FF)) }
+                            }
+                        }
                     }
                 }
             }

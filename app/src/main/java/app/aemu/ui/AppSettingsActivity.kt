@@ -103,8 +103,6 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
 
     override fun getBoolean(key: String, defValue: Boolean): Boolean = when (key) {
         "auto_updates" -> AppPrefs.autoCheckUpdates(ctx)
-        "new_home" -> AppPrefs.newHome(ctx)
-        "library_3d" -> AppPrefs.library3d(ctx)
         "builtin_browser" -> AppPrefs.builtinBrowser(ctx)
         "tablet_navbar_rotation" -> host().tabletNavbarRotation
         "cutout_barrier" -> host().cutoutBarrier
@@ -130,8 +128,6 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
     override fun putBoolean(key: String, value: Boolean) {
         when (key) {
             "auto_updates" -> AppPrefs.setAutoCheckUpdates(ctx, value)
-            "new_home" -> AppPrefs.setNewHome(ctx, value)
-            "library_3d" -> AppPrefs.setLibrary3d(ctx, value)
             "builtin_browser" -> AppPrefs.setBuiltinBrowser(ctx, value)
             "tablet_navbar_rotation" -> AppPrefs.setHostUiOptions(ctx, host().copy(tabletNavbarRotation = value))
             "cutout_barrier" -> AppPrefs.setHostUiOptions(ctx, host().copy(cutoutBarrier = value))

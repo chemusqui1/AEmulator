@@ -2,8 +2,7 @@ package app.aemu.ui
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -141,9 +140,8 @@ fun AemuTheme(forceDark: Boolean? = null, content: @Composable () -> Unit) {
         dark -> Dark
         else -> Light
     }.seslNeutrals(dark)
-    MaterialExpressiveTheme(
+    MaterialTheme(
         colorScheme = scheme,
-        motionScheme = MotionScheme.expressive(),
         shapes = AppShapes,
         typography = AppType,
         content = content,

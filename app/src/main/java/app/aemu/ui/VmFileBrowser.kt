@@ -43,7 +43,7 @@ import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.material3.Button
 import app.aemu.ui.sesl.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import app.aemu.ui.sesl.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton

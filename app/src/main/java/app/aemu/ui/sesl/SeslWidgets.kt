@@ -372,3 +372,48 @@ fun RadioButton(
         M3RadioButton(selected, onClick, modifier, enabled, colors, interactionSource)
     }
 }
+
+/**
+ * Drop-in FilterChip styled as a Samsung One UI 8.5 / 9 capsule pill (full CircleShape, no boxy M3 outline,
+ * primary fill when selected, subtle surfaceContainerHighest fill when unselected).
+ */
+@Composable
+fun FilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+    shape: Shape? = null,
+    colors: androidx.compose.material3.SelectableChipColors? = null,
+    elevation: androidx.compose.material3.SelectableChipElevation? = androidx.compose.material3.FilterChipDefaults.filterChipElevation(),
+    border: BorderStroke? = null,
+    interactionSource: MutableInteractionSource? = null,
+) {
+    val sesl = LocalSeslHost.current || LocalOneUiLook.current
+    val c = MaterialTheme.colorScheme
+    androidx.compose.material3.FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        modifier = modifier,
+        enabled = enabled,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        shape = shape ?: if (sesl) CircleShape else androidx.compose.material3.FilterChipDefaults.shape,
+        colors = colors ?: if (sesl) androidx.compose.material3.FilterChipDefaults.filterChipColors(
+            containerColor = c.surfaceContainerHighest,
+            labelColor = c.onSurface,
+            iconColor = c.onSurfaceVariant,
+            selectedContainerColor = c.primary,
+            selectedLabelColor = c.onPrimary,
+            selectedLeadingIconColor = c.onPrimary,
+            selectedTrailingIconColor = c.onPrimary,
+        ) else androidx.compose.material3.FilterChipDefaults.filterChipColors(),
+        elevation = elevation,
+        border = border ?: if (sesl) null else androidx.compose.material3.FilterChipDefaults.filterChipBorder(enabled, selected),
+        interactionSource = interactionSource,
+    )
+}

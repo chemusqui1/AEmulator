@@ -15,7 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import app.aemu.ui.sesl.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search_hint">Search virtual machines</string>
+    <string name="home_filter_all">All</string>
+    <string name="home_filter_active">Running</string>
+    <string name="home_filter_64">64-bit</string>
+    <string name="home_filter_32">32-bit</string>
+    <string name="home_subtitle_active">%1$d running · %2$d total</string>
+    <string name="home_subtitle_total">%1$d devices</string>
+    <string name="home_no_matches">No virtual machines match your filter.</string>
+</resources>

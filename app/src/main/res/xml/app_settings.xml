@@ -13,10 +13,6 @@
     </PreferenceCategory>
 
     <PreferenceCategory android:key="cat_appearance" android:title="@string/as_appearance">
-        <SwitchPreferenceCompat android:key="new_home" android:title="@string/as_new_home"
-            android:summary="@string/as_new_home_sub" />
-        <SwitchPreferenceCompat android:key="library_3d" android:title="@string/as_library_3d"
-            android:summary="@string/as_library_3d_sub" />
         <SwitchPreferenceCompat android:key="builtin_browser" android:title="@string/as_builtin_browser"
             android:summary="@string/as_builtin_browser_sub" />
         <SwitchPreferenceCompat android:key="tablet_navbar_rotation" android:title="@string/as_tablet_navbar_rotation"

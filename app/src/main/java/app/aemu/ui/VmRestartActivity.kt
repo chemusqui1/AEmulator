@@ -41,15 +41,20 @@ class VmRestartActivity : ComponentActivity() {
         if (id == null || oldProcess == null || ImageStore.get(this, id) == null) { finish(); return }
         val recovery = intent.getBooleanExtra(VmActivity.EXTRA_RECOVERY, false)
         setContent {
-            AemuTheme {
-                BackHandler(enabled = !failed) { /* Finish the process handoff first. */ }
-                Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
-                        horizontalAlignment = Alignment.CenterHorizontally) {
-                        if (!failed) CircularProgressIndicator()
-                        Spacer(Modifier.height(16.dp))
-                        Text(stringResource(if (failed) R.string.vm_restart_failed else R.string.vm_restarting))
-                        if (failed) TextButton(onClick = { finish() }) { Text(stringResource(R.string.close)) }
+            CompositionLocalProvider(LocalOneUiLook provides true) {
+                AemuTheme {
+                    BackHandler(enabled = !failed) { /* Finish the process handoff first. */ }
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (!failed) CircularProgressIndicator(
+                                strokeWidth = 3.5.dp,
+                                strokeCap = androidx.compose.ui.graphics.StrokeCap.Round,
+                            )
+                            Spacer(Modifier.height(16.dp))
+                            Text(stringResource(if (failed) R.string.vm_restart_failed else R.string.vm_restarting))
+                            if (failed) TextButton(onClick = { finish() }) { Text(stringResource(R.string.close)) }
+                        }
                     }
                 }
             }

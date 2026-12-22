@@ -174,14 +174,6 @@ object AppPrefs {
     fun autoCheckUpdates(ctx: Context): Boolean = sp(ctx).getBoolean("auto_check_updates", true)
     fun setAutoCheckUpdates(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("auto_check_updates", v).apply()
 
-    /** Library shown as the 3D phone carousel instead of the card list. Off by default. */
-    fun library3d(ctx: Context): Boolean = sp(ctx).getBoolean("library_3d", false)
-    fun setLibrary3d(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("library_3d", v).apply()
-
-    /** New grid home screen (default) instead of the classic card list. */
-    fun newHome(ctx: Context): Boolean = sp(ctx).getBoolean("new_home", true)
-    fun setNewHome(ctx: Context, v: Boolean) = sp(ctx).edit().putBoolean("new_home", v).apply()
-
     /**
      * Built-in file browser (plain file access, sorting by name / date / size, several files at once) instead of the
      * system's document picker. On by default; the browser itself offers the system picker as a way out.

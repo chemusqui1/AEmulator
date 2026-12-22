@@ -10,7 +10,11 @@
     <style name="Theme.OneAEmu" parent="OneUITheme">
         <item name="android:windowSoftInputMode">adjustResize</item>
     </style>
-    <style name="Theme.AEmulator.Vm" parent="android:Theme.Material.NoActionBar.Fullscreen">
+    <!-- Modified for OneAEmu: VM windows inherit OneUITheme (forced dark in VmActivity.onCreate) so native SESL widgets work inside VMs -->
+    <style name="Theme.AEmulator.Vm" parent="OneUITheme">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:windowFullscreen">true</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
         <item name="android:statusBarColor">@android:color/black</item>
