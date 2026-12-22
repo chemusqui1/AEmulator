@@ -96,6 +96,24 @@ class GuestArchTest {
         assertTrue(GuestArch.X86_64.foreign)
     }
 
+    @Test fun nativeEngineTranslatorsByHostAbi() {
+        // arm64 host: ARM64 is native, x86-64 uses libqemu_x86_64.so
+        assertEquals(null, GuestArch.ARM.n64Lib64ForHost(hostX86_64 = false))
+        assertEquals(listOf("libqemu_arm.so"), GuestArch.ARM.n64TranslatorsForHost(hostX86_64 = false))
+        assertEquals(null, GuestArch.X86.n64Lib64ForHost(hostX86_64 = false))
+        assertEquals(listOf("libqemu_i386.so"), GuestArch.X86.n64TranslatorsForHost(hostX86_64 = false))
+        assertEquals("libqemu_x86_64.so", GuestArch.X86_64.n64Lib64ForHost(hostX86_64 = false))
+        assertEquals(listOf("libqemu_i386.so", "libqemu_x86_64.so"), GuestArch.X86_64.n64TranslatorsForHost(hostX86_64 = false))
+
+        // x86_64 host: ARM64 uses libqemu_aarch64.so, x86-64 runs natively (null)
+        assertEquals("libqemu_aarch64.so", GuestArch.ARM.n64Lib64ForHost(hostX86_64 = true))
+        assertEquals(listOf("libqemu_arm.so", "libqemu_aarch64.so"), GuestArch.ARM.n64TranslatorsForHost(hostX86_64 = true))
+        assertEquals(null, GuestArch.X86.n64Lib64ForHost(hostX86_64 = true))
+        assertEquals(listOf("libqemu_i386.so"), GuestArch.X86.n64TranslatorsForHost(hostX86_64 = true))
+        assertEquals(null, GuestArch.X86_64.n64Lib64ForHost(hostX86_64 = true))
+        assertEquals(listOf("libqemu_i386.so"), GuestArch.X86_64.n64TranslatorsForHost(hostX86_64 = true))
+    }
+
     /** x86-32 from Oreo, x86-64 from Lollipop */
     @Test fun nativeEngineApiRanges() {
         assertFalse(GuestArch.X86.runsOnNative(25))

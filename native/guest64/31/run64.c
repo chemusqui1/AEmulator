@@ -16,7 +16,7 @@ typedef unsigned char u8;
 #define IMAGE_HI 0x20u            /* IMAGE_BASE >> 32, see build.sh */
 #define IMAGE_SPAN 0x00100000u
 
-long sc(long nr, long a, long b, long c, long d, long e, long f);
+#include "../arch_x86_64.h"
 void enter_guest(void *entry, void *sp) __attribute__((noreturn));
 #define S0(n) sc(n, 0, 0, 0, 0, 0, 0)
 #define S1(n, a) sc(n, (long)(a), 0, 0, 0, 0, 0)
@@ -113,7 +113,7 @@ static void (*g_h32[65])(int, void *, void *);
 static void relay32(int sig, void *info, void *uc) {
     void (*h)(int, void *, void *) = g_h32[sig];
     if ((unsigned long)h > 1) h(sig, info, uc);
-    *(unsigned long *)((char *)uc + 40) &= ~(1UL << 30);    // uc_sigmask, SIGSYS
+    *(unsigned long *)((char *)uc + UC_SIGMASK_OFF) &= ~(1UL << 30);    // uc_sigmask, SIGSYS
 }
 // The image has the engine's 32-bit SwiftShader (system/lib/egl): 32-bit programs then have GLES 2 like the 64-bit
 // ones (WebView, a vendor browser on its own Chromium), and nothing is hidden from them.
@@ -261,10 +261,17 @@ static void unxl(char *p) {
 
 // ---------------------------------------------------------------------------------------------------- stat
 
+#ifdef __x86_64__
+struct kstat {
+    u64 st_dev, st_ino, st_nlink; u32 st_mode, st_uid, st_gid, __pad0; u64 st_rdev;
+    i64 st_size, st_blksize, st_blocks; i64 at, atn, mt, mtn, ct, ctn; i64 __unused[3];
+};
+#else
 struct kstat {
     u64 st_dev, st_ino; u32 st_mode, st_nlink, st_uid, st_gid; u64 st_rdev, __pad1; i64 st_size;
     int st_blksize, __pad2; i64 st_blocks; i64 at, atn, mt, mtn, ct, ctn; u32 __u4, __u5;
 };
+#endif
 
 // files of the image belong to the app's uid; the guest expects its own system to belong to root
 static void fake_owner(struct kstat *st) {
@@ -2096,7 +2103,7 @@ static long trap2_base(long nr, long *a, void *uc, char **pbp) {
         { long sm; if (g_se.on && se64_status_mmap(a, &sm)) return sm; }     // 2026-12-12: selinuxfs status (selinux64.h)
         { long kr = kf_mmap_check((u64)a[2], (u64)a[3], a[4]); if (kr) return kr; }   // a region that went read-only (kfeat.h)
         if (a[2] == 1 && is_binder_fd((int)a[4])) return binder_mmap((u64)a[0], (u64)a[1], a[3]);
-        if (g_is32 && a[2] == 1 && g_props[0] && (int)a[4] >= 0 && !gles2_for_32()) {
+        if (g_is32 && !g_xlate64 && a[2] == 1 && g_props[0] && (int)a[4] >= 0 && !gles2_for_32()) {
             // 32-bit programs only have the GLES 1 renderer: in their (private) view of the property area the
             // "GLES 2 is there" flag reads 0, so their windows are drawn without hwui. Only that page is a copy.
             static struct kstat ps; struct kstat fs;
@@ -2181,7 +2188,7 @@ static long trap2_base(long nr, long *a, void *uc, char **pbp) {
     case NR_rt_sigprocmask: {
         // We are inside a signal handler: the mask that counts is the one the kernel restores on return. SIGSYS
         // stays deliverable whatever the guest asks, or the kernel would kill the process on the next trap.
-        u64 *mask = (u64 *)((char *)uc + 40), old = *mask;
+        u64 *mask = (u64 *)((char *)uc + UC_SIGMASK_OFF), old = *mask;
         if (a[1]) {
             u64 set = *(u64 *)a[1];
             if (a[0] == 0) *mask = old | set; else if (a[0] == 1) *mask = old & ~set; else if (a[0] == 2) *mask = set; else return -EINVAL;
@@ -2359,6 +2366,33 @@ static void where(u64 addr) {
 }
 
 static void on_crash(int sig, void *info, void *uc) {
+#ifdef __x86_64__
+    u64 *g = (u64 *)((char *)uc + 40);
+    char t[24];
+    static volatile int busy;
+    while (__atomic_exchange_n(&busy, 1, __ATOMIC_ACQUIRE)) S0(NR_sched_yield);
+    {
+        static char lp[600];
+        memcpy(lp, g_root, g_rootlen); memcpy(lp + g_rootlen, "/dev/aemu_crash.log", 20);
+        g_sayfd = (int)S4(NR_openat, AT_FDCWD, lp, 02101 /*O_WRONLY|O_CREAT|O_APPEND*/, 0600);
+    }
+    say("aemu64: fatal signal "); say(utoa((u64)sig, t + sizeof t)); say(" in "); say(g_exe);
+    { char nm[20]; memset(nm, 0, sizeof nm); S5(NR_prctl, 16 /*PR_GET_NAME*/, nm, 0, 0, 0); say(" ["); say(nm); say("]"); }
+    say("\n  rip "); hex(g[16]); say("  rsp "); hex(g[15]); say("  rbp "); hex(g[10]); say("  addr "); hex(*(u64 *)((char *)info + 16)); say("\n");
+    where(g[16]);
+    say("  rax "); hex(g[13]); say("  rdi "); hex(g[8]); say("  rsi "); hex(g[9]); say("  rdx "); hex(g[12]); say("\n");
+    say("  backtrace:\n");
+    u64 fp = g[10];
+    for (int i = 0; i < 24 && fp > 0x10000 && !(fp & 7); i++) {
+        u64 w[2];
+        struct { void *b; u64 n; } l = { w, sizeof w }, r = { (void *)fp, sizeof w };
+        if (S6(270 /*process_vm_readv*/, S0(172), &l, 1, &r, 1, 0) != (long)sizeof w) break;
+        where(w[1]);
+        if (w[0] <= fp) break;
+        fp = w[0];
+    }
+    S1(NR_exit_group, 128 + sig);
+#else
     struct { u64 fault; u64 regs[31]; u64 sp, pc, pstate; } *c = (void *)((char *)uc + 176);
     char t[24];
     static volatile int busy;                   // one report at a time; the others wait their turn
@@ -2427,6 +2461,7 @@ static void on_crash(int sig, void *info, void *uc) {
         fp = nfp;
     }
     S1(NR_exit_group, 128 + sig);
+#endif
 }
 
 // Fatal signals: the kernel always calls fatal_relay; the guest's own handler (ART's fault handler, the linker's
@@ -2476,6 +2511,10 @@ static void isa_unhandled(u64 pc) {
 }
 
 static int isa_try(void *uc) {
+#ifdef __x86_64__
+    (void)uc;
+    return 0;
+#endif
     struct { u64 fault; struct isa_regs r; u64 pstate; } *c = (void *)((char *)uc + 176);
     u32 w = *(volatile u32 *)c->r.pc;
     int kind = isa_emulate(&c->r, w);
@@ -2494,7 +2533,7 @@ static void fatal_relay(int sig, void *info, void *uc) {
     }
     void (*h)(int, void *, void *) = g_fatal[sig & 31];
     if ((u64)h > 1) h(sig, info, uc); else on_crash(sig, info, uc);
-    if (g_is32) *(u64 *)((char *)uc + 40) &= ~SYSBIT;
+    if (g_is32) *(u64 *)((char *)uc + UC_SIGMASK_OFF) &= ~SYSBIT;
 }
 
 // ---------------------------------------------------------------------------------------------------- handler stacks
@@ -2547,9 +2586,27 @@ static long stk_get(void) {
 }
 
 static void __attribute__((noinline)) sigsys_work(int sig, void *info, void *uc) {
-    struct sigctx *c = (struct sigctx *)((char *)uc + 176);
     (void)sig; (void)info;
-    if (g_crash) *(u64 *)((char *)uc + 40) &= ~((1UL << 10) | (1UL << 6) | (1UL << 3) | (1UL << 5) | (1UL << 7));
+    if (g_crash) *(u64 *)((char *)uc + UC_SIGMASK_OFF) &= ~((1UL << 10) | (1UL << 6) | (1UL << 3) | (1UL << 5) | (1UL << 7));
+#ifdef __x86_64__
+    u64 *g = (u64 *)((char *)uc + 40);
+    long xnr = (long)g[13];
+    long ha[6] = { (long)g[8], (long)g[9], (long)g[12], (long)g[2], (long)g[0], (long)g[1] };
+    long ca[6], ts_buf[4];
+    long nr = aemu_x86_to_canon(xnr, ha, ca, ts_buf);
+    long res;
+    if (xnr == 33 && ha[0] == ha[1])
+        res = (S2(NR_fcntl, ha[0], 1 /*F_GETFD*/) < 0) ? -9 /*EBADF*/ : ha[1];
+    else if (nr < 0)
+        res = -ENOSYS;
+    else if ((nr == NR_faccessat && ((u32)ca[2] & ~7u)) ||
+             (nr == NR_fchownat && ((u32)ca[4] & ~(u32)(0x100 /*AT_SYMLINK_NOFOLLOW*/ | 0x1000 /*AT_EMPTY_PATH*/))))
+        res = -EINVAL;
+    else
+        res = trap(nr, ca, uc);
+    g[13] = (u64)res;
+#else
+    struct sigctx *c = (struct sigctx *)((char *)uc + 176);
     u64 nr = c->regs[8];
     // The kernel refuses bad faccessat mode bits / fchownat flags before it looks at the path, and both are int
     // arguments (the upper half of the register is ignored): answer that here, before any path work.
@@ -2558,6 +2615,7 @@ static void __attribute__((noinline)) sigsys_work(int sig, void *info, void *uc)
         c->regs[0] = (u64)-EINVAL;
     else
         c->regs[0] = (u64)trap((long)nr, (long *)c->regs, uc);
+#endif
 }
 
 // runs on the private stack
@@ -2587,7 +2645,7 @@ struct bpf { u16 code; u8 jt, jf; u32 k; };
 #define ALLOW 0x7fff0000u
 #define TRAP 0x00030000u
 
-static const u8 trapped[] = {
+static const u16 trapped[] = {
     NR_setxattr, NR_lsetxattr, NR_getxattr, NR_lgetxattr, NR_listxattr, NR_llistxattr, NR_removexattr, NR_lremovexattr,
     NR_getcwd, NR_inotify_add_watch, NR_ioctl, NR_mknodat, NR_mkdirat, NR_unlinkat, NR_symlinkat, NR_linkat,
     NR_renameat, NR_umount2, NR_mount, NR_statfs, NR_truncate, NR_faccessat, NR_chdir, GUESTFS_FCHDIR, NR_chroot, NR_fchmodat,
@@ -2601,14 +2659,20 @@ static const u8 trapped[] = {
 enum { L_TRAP = 240, L_ALLOW, L_SIG, L_MMAP, L_NR, L_PRCTL, L_MADVW, L_CLONE, L_MMAPW, L_SEFD, L_N };
 
 static void install_filter(void) {
-    static struct bpf f[224];
+    static struct bpf f[248];
     int n = 0, pos[L_N - 240];
 #define AT(l) pos[(l) - 240] = n
-    f[n++] = LD(4);  f[n++] = JEQ(0xC00000B7u, 0, L_ALLOW);
+    f[n++] = LD(4);  f[n++] = JEQ(HOST_AUDIT_ARCH, 0, L_ALLOW);
     f[n++] = LD(12); f[n++] = JEQ(IMAGE_HI, 0, L_NR);          // calls made from this image pass
     f[n++] = LD(8);  f[n++] = JGE(IMAGE_SPAN, L_NR, L_ALLOW);
     AT(L_NR); f[n++] = LD(0);
-    for (u64 i = 0; i < sizeof trapped; i++) f[n++] = JEQ(trapped[i], L_TRAP, 0);
+#ifdef __x86_64__
+    int leg_start = n;
+    for (u64 i = 0; i < sizeof aemu_x86_legacy_nrs / sizeof aemu_x86_legacy_nrs[0]; i++)
+        f[n++] = JEQ(aemu_x86_legacy_nrs[i], L_TRAP, 0);
+    int leg_end = n;
+#endif
+    for (u64 i = 0; i < sizeof trapped / sizeof trapped[0]; i++) f[n++] = JEQ(trapped[i], L_TRAP, 0);
     f[n++] = JEQ(NR_renameat2, L_TRAP, 0);
     f[n++] = JEQ(NR_statx, L_TRAP, 0);
     f[n++] = JEQ(179 /* sysinfo */, L_TRAP, 0);
@@ -2673,6 +2737,18 @@ static void install_filter(void) {
     AT(L_ALLOW); f[n++] = RET(ALLOW);
 #undef AT
     if (n >= (int)(sizeof f / sizeof f[0]) || n > 250) die("seccomp filter too long", "");     // (jump offsets are bytes)
+#ifdef __x86_64__
+    {
+        int in_nr = 0;
+        for (int i = 0; i < n; i++) {
+            if (f[i].code == 0x20) in_nr = (f[i].k == 0);
+            else if (in_nr && f[i].code == 0x15 && (i < leg_start || i >= leg_end)) {
+                long x = aemu_nr_to_x86((long)f[i].k);
+                if (x >= 0) f[i].k = (u32)x;
+            }
+        }
+    }
+#endif
     for (int i = 0; i < n; i++) {
         if ((f[i].code & 7) != 5) continue;                     // jumps only
         if (f[i].jt >= 240) f[i].jt = (u8)(pos[f[i].jt - 240] - i - 1);
@@ -2698,7 +2774,7 @@ static int load_elf(const char *host, struct image *im) {
     if (fd < 0) return (int)fd;
     struct ehdr eh; struct phdr ph[32];
     if (S4(NR_pread64, fd, &eh, sizeof eh, 0) != sizeof eh || eh.ident[0] != 0x7f || eh.ident[1] != 'E' ||
-        eh.ident[4] != 2 || eh.machine != 183 || eh.phnum > 32) { S1(NR_close, fd); return -ENOEXEC; }
+        eh.ident[4] != 2 || eh.machine != HOST_ELF_MACHINE || eh.phnum > 32) { S1(NR_close, fd); return -ENOEXEC; }
     if (S4(NR_pread64, fd, ph, eh.phnum * sizeof ph[0], eh.phoff) != (long)(eh.phnum * sizeof ph[0])) { S1(NR_close, fd); return -ENOEXEC; }
     u64 lo = ~0UL, hi = 0;
     im->interp[0] = 0; im->phdr = 0;
@@ -2880,12 +2956,12 @@ void aemu_main(u64 *sp) {
     // A 64-bit x86 program (e_machine 62) of an x86-64 firmware goes to qemu-x86_64; every other 64-bit program (arm64, 183)
     // is run natively as before. A 32-bit one goes to the 32-bit translator (qemu-arm, or qemu-i386 for an x86 firmware).
     int xl64 = hn > 19 && head[0] == 0x7f && head[4] == 2 && head[5] == 1 &&
-               (((unsigned char)head[18]) | ((unsigned)(unsigned char)head[19] << 8)) == 62;
+               (((unsigned char)head[18]) | ((unsigned)(unsigned char)head[19] << 8)) == XL64_ELF_MACHINE;
     if ((hn > 5 && head[0] == 0x7f && head[4] == 1) || xl64) {
         struct kstat st;
         if (S4(NR_newfstatat, AT_FDCWD, prog, &st, 0) == 0 && st.st_size < 1024) S1(NR_exit_group, 0);   // the engine's "true"
         const char *tq = xl64 ? g_qemu64 : g_qemu;
-        if (!tq[0]) die(xl64 ? "x86-64 program and no translator (libqemu_x86_64.so): " : "32-bit program and no translator: ", prog);
+        if (!tq[0]) die(xl64 ? "foreign 64-bit program and no translator (AEMU64_QEMU64): " : "32-bit program and no translator: ", prog);
         // a 32-bit program of a 64-bit firmware: qemu-arm translates the code, and its system calls come back
         // through the same filter. Guest addresses are host addresses (-B 0), so binder and ashmem work unchanged.
         static char *qargv[4100]; long k = 0;
@@ -2904,7 +2980,7 @@ void aemu_main(u64 *sp) {
     }
     // each world has its own libraries
     static char ldpath[64];
-    memcpy(ldpath, is32 ? "LD_LIBRARY_PATH=/vendor/lib:/system/lib" : "LD_LIBRARY_PATH=/vendor/lib64:/system/lib64", is32 ? 40 : 44);
+    memcpy(ldpath, (is32 && !xl64) ? "LD_LIBRARY_PATH=/vendor/lib:/system/lib" : "LD_LIBRARY_PATH=/vendor/lib64:/system/lib64", (is32 && !xl64) ? 40 : 44);
     // Android 9: no library path from outside. The linker gives every program its namespaces by where it lives, and
     // a path forced on a vendor program made it take the system's libraries instead of the VNDK snapshot of its own
     // release (8.1 HALs on 9: "cannot locate symbol").
@@ -2915,7 +2991,7 @@ void aemu_main(u64 *sp) {
     // for that one program: our variables do not pass an exec.
     static char ownlibs[200];
     { const char *lp = env_get(envp, "AEMU64_LIBPATH");
-      if (lp && !is32 && slen(lp) < sizeof ownlibs - 20) { memcpy(ownlibs, "LD_LIBRARY_PATH=", 16); memcpy(ownlibs + 16, lp, slen(lp) + 1); } }
+      if (lp && (!is32 || xl64) && slen(lp) < sizeof ownlibs - 20) { memcpy(ownlibs, "LD_LIBRARY_PATH=", 16); memcpy(ownlibs + 16, lp, slen(lp) + 1); } }
     if ((err = load_elf(prog, &exe))) die("cannot load ", prog);
     u64 entry = exe.entry, base = 0;
     if (exe.interp[0]) {

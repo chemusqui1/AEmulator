@@ -1405,10 +1405,10 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     private fun translatorMissing(name: String): String = when {
         name == GuestArch.X86.qemuLib -> "this firmware is x86 and the x86 translator ($name) is not in this build of the app"
         // Added for AEmulator Plus (2026-11-04): the stock translators of the native engine
-        name == GuestArch.X86.n64Lib32 || name == GuestArch.X86_64.n64Lib64 ->
+        name == GuestArch.X86.n64Lib32 || name == GuestArch.X86_64.n64Lib64 || name == "libqemu_aarch64.so" ->
             "this firmware is ${img.arch.id} and the translator ($name) is not in this build of the app"
         name.startsWith("libaemu64_") ->
-            "the 64-bit engine ($name) is not included in this build yet (x86_64 currently ships the 32-bit KK engine)"
+            "the 64-bit engine ($name) is not included in this build"
         else -> "translator $name is not executable"
     }
 
@@ -1425,8 +1425,10 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         runCatching { logFile.writeText("") }
         log("image \"${img.name}\": ${img.displayVersion}, ${img.skin}, engine ${engine.title}")
         LogCap.atBoot(ctx, paths.bin, ::log)
-        if (img.arch != GuestArch.ARM && engine == Engine.N64)
-            log("· guest architecture ${img.arch.id} on the native engine: translators ${img.arch.n64Translators.joinToString(" + ")}, the engine's arm64 guest files are not installed, GPU off")
+        if (img.arch != GuestArch.ARM && engine == Engine.N64) {
+            val trs = img.arch.n64TranslatorsForHost()
+            log("· guest architecture ${img.arch.id} on the native engine: ${if (trs.isEmpty()) "native 64-bit" else "translators " + trs.joinToString(" + ")}, the engine's arm64 guest files are not installed, GPU off")
+        }
         else if (img.arch != GuestArch.ARM) log("· guest architecture ${img.arch.id}: translator ${img.arch.qemuLib}, no helper shims until the ${img.arch.id} builds are in assets/engines/*${img.arch.assetSuffix}")
         else if (QemuFallback.enabled(paths)) log("translator: ${engine.qemu} (guest mmap base ${QemuFallback.MMAP_BASE})")
         // pre-1.0 firmware keeps its Java libraries in system/javalib and links its programs against /android: make both names
@@ -1446,18 +1448,33 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         if (engine == Engine.N64 && img.arch.foreign) {
             val arch = img.arch
             if (!arch.runsOnNative(img.api)) error("${arch.id} firmware needs Android ${if (arch == GuestArch.X86) "8.0" else "5.0"} or newer on the native engine (this one is API ${img.api})")
-            // x86-64: the 64-bit translator is a must, the 32-bit one only where the firmware has a 32-bit side
-            val needed = if (arch.n64Lib64 != null) listOf(arch.n64Lib64) else listOf(arch.n64Lib32)
+            val lib64 = arch.n64Lib64ForHost()
+            // x86-64 on arm64 host: libqemu_x86_64.so is required; x86-64 on x86_64 host runs natively (lib64 == null); x86-32 needs libqemu_i386.so
+            val needed = when {
+                lib64 != null -> listOf(lib64)
+                arch == GuestArch.X86 -> listOf(arch.n64Lib32)
+                else -> emptyList()
+            }
             needed.firstOrNull { !paths.nativeBin(it).canExecute() }?.let { error(translatorMissing(it)) }
-            if (arch.n64Lib64 != null && !paths.nativeBin(arch.n64Lib32).canExecute() && has32BitSide(paths.root))
+            if (arch == GuestArch.X86_64 && !paths.nativeBin(arch.n64Lib32).canExecute() && has32BitSide(paths.root))
                 log("✖ ${arch.n64Lib32} is not in this build of the app: the 32-bit programs of this firmware cannot start")
-            log("· ${arch.id} firmware: translated by ${arch.n64Translators.joinToString(" / ") { it.removeSuffix(".so") }} on the native engine")
+            val trs = arch.n64TranslatorsForHost()
+            if (lib64 == null && arch == GuestArch.X86_64)
+                log("· ${arch.id} firmware: running natively on x86_64 host${if (trs.isNotEmpty()) " (32-bit side via ${trs.joinToString(" / ") { it.removeSuffix(".so") }})" else ""}")
+            else
+                log("· ${arch.id} firmware: translated by ${trs.joinToString(" / ") { it.removeSuffix(".so") }} on the native engine")
         } else
         // a 32-bit-only firmware on the native engine: every program of it, init's services included, runs in qemu-arm
         if (engine == Engine.N64 && isPure32Tree(paths.root)) {
             if (!paths.nativeBin("libqemu_arm.so").canExecute())
                 error("this firmware is 32-bit only and the native engine has no translator (libqemu_arm.so) in this build")
             log("· 32-bit firmware: translated by qemu-arm on the native engine")
+        } else if (engine == Engine.N64) {
+            val lib64 = img.arch.n64Lib64ForHost()
+            if (lib64 != null) {
+                if (!paths.nativeBin(lib64).canExecute()) error(translatorMissing(lib64))
+                log("· arm64 firmware on x86_64 host: translated by ${img.arch.n64TranslatorsForHost().joinToString(" / ") { it.removeSuffix(".so") }} on the native engine")
+            }
         }
         // the guest's SwiftShader (legacy, reads SwiftShader.ini from the process's directory, this one) finds one core
         // on Android and draws every frame in a single thread: MIUI 8 at 1080×1920 flipped pages at 19 fps, 59 with 8.
@@ -3671,7 +3688,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         // firmware does not boot, so a guest that dies with "qemu: uncaught target signal 11" leaves no account of why.
         // QEMU's own log of what it does not implement (unsupported syscalls, ioctls, prctls) and of guest errors costs
         // nothing; it goes to stderr, i.e. into run/<service>.log like the strace output.
-        if (engine == Engine.N64 && img.arch.foreign) extra["QEMU_LOG"] = "unimp,guest_errors"
+        if (engine == Engine.N64 && (img.arch.n64Lib64ForHost() != null || img.arch == GuestArch.X86)) extra["QEMU_LOG"] = "unimp,guest_errors"
         // Added for AEmulator Plus (2026-12-08). Bluetooth is an optional VM setting and the guest has no D-Bus daemon ("dbus" is
         // never started, see InitPlan). With ro.kernel.qemu now 0 for system_server, the 1.x/2.x framework starts its own Bluetooth
         // service; it cannot reach /dev/socket/dbus, hands libdbus a NULL connection, and libdbus' failed-check handler calls
@@ -3713,14 +3730,18 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         spawn(svc.name, guestRunner.cmdline(argv, props), guestRunner.env(extra, svc.argv.first()))
     }
 
-    /** a 64-bit ELF or a script */
+    /** a 64-bit ELF (native or supported by AEMU64_QEMU64) or a script */
     private fun runsNatively(f: File): Boolean = runCatching {
         f.inputStream().use { i ->
             val b = ByteArray(20)
             val n = i.read(b)
-            // a 64-bit x86 program of an x86-64 firmware goes to qemu-x86_64 (Added for AEmulator Plus, 2026-11-04): it runs where that translator is
-            val x64 = n == 20 && b[0] == 0x7f.toByte() && b[4] == 2.toByte() && (b[18].toInt() and 0xff) == GuestArch.EM_X86_64
-            if (x64) img.arch.n64Lib64?.let { paths.nativeBin(it).canExecute() } == true
+            val isElf64 = n == 20 && b[0] == 0x7f.toByte() && b[4] == 2.toByte()
+            val machine = if (isElf64) (b[18].toInt() and 0xff) or ((b[19].toInt() and 0xff) shl 8) else 0
+            val foreign64 = isElf64 && (
+                (!CpuInfo.isX86_64 && machine == GuestArch.EM_X86_64) ||
+                (CpuInfo.isX86_64 && machine == GuestArch.EM_AARCH64)
+            )
+            if (foreign64) img.arch.n64Lib64ForHost()?.let { paths.nativeBin(it).canExecute() } == true
             else n >= 5 && ((b[0] == 0x7f.toByte() && b[4] == 2.toByte()) || b[0] == 0x23.toByte())
         }
     }.getOrDefault(false)

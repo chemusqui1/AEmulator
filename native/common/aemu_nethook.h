@@ -10,8 +10,8 @@
  */
 #ifndef AEMU_NETHOOK_H
 #define AEMU_NETHOOK_H
-#ifndef __aarch64__
-#error "aemu_nethook.h is for the arm64 runner"
+#if !defined(__aarch64__) && !defined(__x86_64__)
+#error "aemu_nethook.h is for the aarch64 or x86_64 runner"
 #endif
 
 #define NH_PASS 0x7fffffffL
@@ -19,10 +19,14 @@
 static int nh_port, nh_dns;
 
 static inline long nh_sc(long n, long a, long b, long c, long d, long e, long f) {
+#ifdef __x86_64__
+    return sc(n, a, b, c, d, e, f);
+#else
     register long x8 __asm__("x8") = n; register long x0 __asm__("x0") = a; register long x1 __asm__("x1") = b;
     register long x2 __asm__("x2") = c; register long x3 __asm__("x3") = d; register long x4 __asm__("x4") = e; register long x5 __asm__("x5") = f;
     __asm__ volatile("svc 0" : "+r"(x0) : "r"(x8), "r"(x1), "r"(x2), "r"(x3), "r"(x4), "r"(x5) : "memory", "cc");
     return x0;
+#endif
 }
 enum { NH_fcntl = 25, NH_connect = 203, NH_sendto = 206, NH_getsockopt = 209, NH_ppoll = 73 };
 

@@ -57,6 +57,21 @@ enum class GuestArch(
     /** the host translator files (names in nativeLibraryDir) the native engine needs for this architecture */
     val n64Translators: List<String> get() = listOfNotNull(n64Lib32.ifEmpty { null }, n64Lib64)
 
+    /**
+     * Host-ABI-aware 64-bit translator (AEMU64_QEMU64): on arm64 hosts x86-64 guests need libqemu_x86_64.so;
+     * on x86_64 hosts ARM64 guests need libqemu_aarch64.so while x86-64 guests run natively (null).
+     */
+    fun n64Lib64ForHost(hostX86_64: Boolean = CpuInfo.isX86_64): String? = when {
+        !hostX86_64 -> n64Lib64
+        this == ARM -> "libqemu_aarch64.so"
+        this == X86_64 -> null
+        else -> null
+    }
+
+    /** Host-ABI-aware translator files (names in nativeLibraryDir) used by the native engine for this architecture. */
+    fun n64TranslatorsForHost(hostX86_64: Boolean = CpuInfo.isX86_64): List<String> =
+        listOfNotNull(n64Lib32.ifEmpty { null }, n64Lib64ForHost(hostX86_64))
+
     /** the translator for an engine: the engine's own on ARM, this architecture's single one otherwise */
     fun translator(engine: Engine, xperiaPlay: Boolean = false): String = when {
         this == ARM -> if (xperiaPlay) engine.qemuXperiaPlay else engine.qemu
