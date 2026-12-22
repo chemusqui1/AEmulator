@@ -115,16 +115,26 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/OneAEmu-debug.apk
-          release_apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
-          test -n "$release_apk"
+          cp app/build/outputs/apk/debug/app-arm64-v8a-debug.apk dist/OneAEmu-debug.apk
+          if [ -f app/build/outputs/apk/debug/app-x86_64-debug.apk ]; then
+            cp app/build/outputs/apk/debug/app-x86_64-debug.apk dist/OneAEmu-x86_64-debug.apk
+          fi
+          release_arm64="$(find app/build/outputs/apk/release -maxdepth 1 -name '*arm64-v8a*.apk' -print -quit)"
+          release_x86_64="$(find app/build/outputs/apk/release -maxdepth 1 -name '*x86_64*.apk' -print -quit)"
+          test -n "$release_arm64"
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             # A published release must be installable: refuse an unsigned release APK.
-            "$ANDROID_HOME"/build-tools/37.0.0/apksigner verify "$release_apk" || {
-              echo "::error::The release APK is not signed. Set the SIGNING_* secrets before tagging."; exit 1; }
+            for apk in "$release_arm64" "$release_x86_64"; do
+              [ -n "$apk" ] || continue
+              "$ANDROID_HOME"/build-tools/37.0.0/apksigner verify "$apk" || {
+                echo "::error::The release APK ($apk) is not signed. Set the SIGNING_* secrets before tagging."; exit 1; }
+            done
           fi
-          # The in-app updater only accepts names ending in -app.aemu.one.apk (UpdateAssetPolicy.matches).
-          cp "$release_apk" dist/OneAEmu-app.aemu.one.apk
+          # The in-app updater only accepts names ending in -app.aemu.one.apk (UpdateAssetPolicy.matchesForAbi).
+          cp "$release_arm64" dist/OneAEmu-app.aemu.one.apk
+          if [ -n "$release_x86_64" ]; then
+            cp "$release_x86_64" dist/OneAEmu-x86_64-app.aemu.one.apk
+          fi
           ls -lh dist/
           sha256sum dist/*.apk > dist/SHA256SUMS.txt
           cat dist/SHA256SUMS.txt
@@ -133,7 +143,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: OneAEmu-debug-${{ github.sha }}
-          path: dist/OneAEmu-debug.apk
+          path: dist/OneAEmu-*debug.apk
           if-no-files-found: error
           retention-days: 14
           compression-level: 0
@@ -143,7 +153,7 @@ jobs:
         with:
           name: OneAEmu-release-${{ github.sha }}
           path: |
-            dist/OneAEmu-app.aemu.one.apk
+            dist/OneAEmu-*app.aemu.one.apk
             dist/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 14
@@ -156,8 +166,8 @@ jobs:
           name: OneAEmu ${{ github.ref_name }}
           body_path: RELEASE_NOTES.md
           files: |
-            dist/OneAEmu-app.aemu.one.apk
-            dist/OneAEmu-debug.apk
+            dist/OneAEmu-*app.aemu.one.apk
+            dist/OneAEmu-*debug.apk
             dist/SHA256SUMS.txt
           fail_on_unmatched_files: true
         env:

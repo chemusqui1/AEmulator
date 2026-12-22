@@ -5,12 +5,21 @@ import java.io.File
 
 object CpuInfo {
     /**
+     * True when the host's primary 64-bit ABI is x86_64 (e.g. Android Laptop / GoogleBook).
+     */
+    val isX86_64: Boolean by lazy {
+        Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "x86_64" ||
+            (Build.SUPPORTED_64_BIT_ABIS.contains("x86_64") && !Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a"))
+    }
+
+    /**
      * Checks if the host device CPU and kernel support 32-bit ARM (AArch32 EL0) execution.
-     * On 64-bit-only devices (e.g. Snapdragon 8 Gen 3/4, 8 Elite, Dimensity 9300),
+     * On 64-bit-only ARM devices (e.g. Snapdragon 8 Gen 3/4, 8 Elite, Dimensity 9300) and x86_64 hosts,
      * this will return false. On devices with AArch32 support, it returns true.
      */
     val hasAArch32: Boolean by lazy {
-        Build.SUPPORTED_32_BIT_ABIS.isNotEmpty() || runCatching {
+        if (isX86_64) false
+        else Build.SUPPORTED_32_BIT_ABIS.any { it.startsWith("armeabi") } || runCatching {
             val f = File("/proc/cpuinfo")
             if (f.canRead()) {
                 val t = f.readText()

@@ -105,7 +105,16 @@ android {
         targetSdk = 28
         versionCode = 322
         versionName = "0.0.0.3.22" // <AEmulator base>.<Plus release>
-        ndk { abiFilters += listOf("arm64-v8a") }
+    }
+
+    // Separate per-ABI APKs so x86_64 binaries never bloat the arm64-v8a APK (and vice versa).
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
+        }
     }
 
     signingConfigs {
@@ -201,6 +210,10 @@ dependencies {
     implementation("com.github.luben:zstd-jni:1.5.7-4@aar")
     implementation("org.anarres.lzo:lzo-commons:1.0.6")
     debugImplementation("androidx.compose.ui:ui-tooling")
+    val agyBridge = file("/home/droid/.local/lib/antigravity/antigravity-bridge.aar")
+    if (agyBridge.isFile) {
+        debugImplementation(files(agyBridge))
+    }
     testImplementation("junit:junit:4.13.2")
     testImplementation(kotlin("test-junit")) // AGP's built-in Kotlin does not pick the JUnit variant of kotlin("test") by itself
     testImplementation("org.json:json:20240303")   // the emulated Bluetooth store tests read and write JSON on the JVM
@@ -232,7 +245,12 @@ tasks.register<Copy>("copyReleaseApks") {
     val v = android.defaultConfig.versionName
     from(layout.buildDirectory.dir("outputs/apk/release")) {
         include("*.apk")
-        rename { "AEmulator-Plus-app.aemu.plus.apk" }
+        rename { name ->
+            when {
+                name.contains("x86_64") -> "OneAEmu-x86_64-app.aemu.one.apk"
+                else -> "OneAEmu-app.aemu.one.apk"
+            }
+        }
     }
     into(rootProject.layout.projectDirectory.dir("release-apks/$v"))
 }

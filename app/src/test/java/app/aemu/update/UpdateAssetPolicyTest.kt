@@ -28,4 +28,11 @@ class UpdateAssetPolicyTest {
         assertFalse(UpdateAssetPolicy.matches("$plus.asc", "app.aemu.one"))
         assertFalse(UpdateAssetPolicy.matches("prefix-app.aemu.one.fake.apk", "app.aemu.one"))
     }
+    @Test fun matchesCorrectAbiAsset() {
+        val x86 = "OneAEmu-x86_64-app.aemu.one.apk"
+        assertTrue(UpdateAssetPolicy.matchesForAbi(plus, "app.aemu.one", "arm64-v8a"))
+        assertFalse(UpdateAssetPolicy.matchesForAbi(x86, "app.aemu.one", "arm64-v8a"))
+        assertTrue(UpdateAssetPolicy.matchesForAbi(x86, "app.aemu.one", "x86_64"))
+        assertFalse(UpdateAssetPolicy.matchesForAbi(plus, "app.aemu.one", "x86_64"))
+    }
 }

@@ -29,7 +29,7 @@ class HwVideo(private val paths: VmPaths, private val log: (String) -> Unit) {
          */
         fun offered(img: GuestImage): Boolean =
             img.arch == GuestArch.ARM && img.api in 14..23 && Build.VERSION.SDK_INT >= 29 &&
-                Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a")
+                (Build.SUPPORTED_64_BIT_ABIS.contains("arm64-v8a") || Build.SUPPORTED_64_BIT_ABIS.contains("x86_64"))
 
         internal fun isOurs(f: File): Boolean = f.isFile && f.length() in 1..(1L shl 20) && contains(f.readBytes(), MARK)
 

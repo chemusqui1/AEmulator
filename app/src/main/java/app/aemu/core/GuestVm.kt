@@ -1407,6 +1407,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         // Added for AEmulator Plus (2026-11-04): the stock translators of the native engine
         name == GuestArch.X86.n64Lib32 || name == GuestArch.X86_64.n64Lib64 ->
             "this firmware is ${img.arch.id} and the translator ($name) is not in this build of the app"
+        name.startsWith("libaemu64_") ->
+            "the 64-bit engine ($name) is not included in this build yet (x86_64 currently ships the 32-bit KK engine)"
         else -> "translator $name is not executable"
     }
 
@@ -3209,8 +3211,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
                     log("· Treble hwbinder and vndbinder daemons started")
                 }
             }
-            Engine.GB -> if (File(paths.bin, "binderd.kk").exists()) {
-                // эксперимент: более новый binderd движка KK
+            Engine.GB -> if (File(paths.bin, "binderd.kk").exists() || !paths.nativeBin(Engine.GB.binderd).canExecute()) {
+                // эксперимент: более новый binderd движка KK (also default when libbinderd_gb.so is not present, e.g. x86_64)
                 spawn("binderd", listOf(kkBinderd().absolutePath, "-s", sock), kkBinderdEnv())
             } else {
                 Slot.start(ctx, VmSlots.binderSlotClass(slot), listOf("binderd", "-s", sock), emptyMap(), paths.log("binderd"))

@@ -85,10 +85,11 @@ object AppUpdateManager {
                 val body = rel.optString("body", "")
 
                 val assets = rel.optJSONArray("assets") ?: continue
+                val primaryAbi = Build.SUPPORTED_64_BIT_ABIS.firstOrNull() ?: Build.SUPPORTED_ABIS.firstOrNull()
                 for (j in 0 until assets.length()) {
                     val asset = assets.getJSONObject(j)
                     val assetName = asset.optString("name", "")
-                    if (UpdateAssetPolicy.matches(assetName, BuildConfig.APPLICATION_ID)) {
+                    if (UpdateAssetPolicy.matchesForAbi(assetName, BuildConfig.APPLICATION_ID, primaryAbi)) {
                         val downloadUrl = asset.getString("browser_download_url")
                         val sizeBytes = asset.optLong("size", 0L)
                         return@runCatching ReleaseInfo(

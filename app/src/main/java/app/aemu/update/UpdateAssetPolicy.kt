@@ -8,4 +8,10 @@ object UpdateAssetPolicy {
 
     fun matches(name: String, applicationId: String): Boolean =
         applicationId == PACKAGE && name.endsWith("-$PACKAGE.apk", ignoreCase = true)
+
+    fun matchesForAbi(name: String, applicationId: String, primaryAbi: String?): Boolean {
+        if (!matches(name, applicationId)) return false
+        val isX86Asset = name.contains("-x86_64-", ignoreCase = true)
+        return if (primaryAbi == "x86_64") isX86Asset else !isX86Asset
+    }
 }
