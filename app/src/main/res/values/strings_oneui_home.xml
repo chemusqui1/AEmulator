@@ -5,7 +5,13 @@
     <string name="home_filter_active">Running</string>
     <string name="home_filter_64">64-bit</string>
     <string name="home_filter_32">32-bit</string>
-    <string name="home_subtitle_active">%1$d running · %2$d total</string>
-    <string name="home_subtitle_total">%1$d devices</string>
+    <plurals name="home_subtitle_active">
+        <item quantity="one">%1$d running · %2$d total</item>
+        <item quantity="other">%1$d running · %2$d total</item>
+    </plurals>
+    <plurals name="home_subtitle_total">
+        <item quantity="one">%1$d device</item>
+        <item quantity="other">%1$d devices</item>
+    </plurals>
     <string name="home_no_matches">No virtual machines match your filter.</string>
 </resources>

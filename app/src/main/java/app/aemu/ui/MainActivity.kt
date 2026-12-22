@@ -313,8 +313,8 @@ fun Library(model: LibraryModel, shell: LibraryShell) {
 
     val subtitleText = when {
         images.isEmpty() -> ""
-        activeVmIds.isNotEmpty() -> stringResource(R.string.home_subtitle_active, activeVmIds.size, images.size)
-        else -> stringResource(R.string.home_subtitle_total, images.size)
+        activeVmIds.isNotEmpty() -> ctx.resources.getQuantityString(R.plurals.home_subtitle_active, activeVmIds.size, activeVmIds.size, images.size)
+        else -> ctx.resources.getQuantityString(R.plurals.home_subtitle_total, images.size, images.size)
     }
 
     val arranger = remember { LibraryArranger(ctx) }

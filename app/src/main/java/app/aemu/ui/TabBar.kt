@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import androidx.core.content.ContextCompat
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
@@ -195,11 +196,14 @@ internal fun VmTabStrip(
                 ) {
                     // One UI 8.5 capsule home pill
                     val homeSelected = current == null
+                    val inactiveFill = cs.onSurface.copy(alpha = 0.08f)
+                    val inactiveBorder = BorderStroke(1.dp, cs.outlineVariant.copy(alpha = 0.55f))
                     Surface(
                         onClick = { if (!homeSelected) TabNav.openHome(ctx) },
                         shape = CircleShape,
-                        color = if (homeSelected) cs.primary else cs.surfaceContainerHighest,
+                        color = if (homeSelected) cs.primary else inactiveFill,
                         contentColor = if (homeSelected) cs.onPrimary else cs.onSurface,
+                        border = if (homeSelected) null else inactiveBorder,
                         modifier = Modifier.height(34.dp),
                     ) {
                         Box(Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
@@ -226,8 +230,9 @@ internal fun VmTabStrip(
                             Surface(
                                 onClick = { if (!selected) TabNav.openTab(ctx, tab) },
                                 shape = CircleShape,
-                                color = if (selected) cs.primary else cs.surfaceContainerHighest,
+                                color = if (selected) cs.primary else inactiveFill,
                                 contentColor = if (selected) cs.onPrimary else cs.onSurface,
+                                border = if (selected) null else inactiveBorder,
                                 modifier = dragModifier.height(34.dp),
                             ) {
                                 Row(

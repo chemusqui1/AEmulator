@@ -2888,8 +2888,8 @@ open class VmActivity : AppCompatActivity() {
                 }
             }
 
-            // журнал
-            AnimatedVisibility(visible = showLog, enter = fadeIn(), exit = fadeOut(), modifier = Modifier.fillMaxSize()) {
+            // Log panel shown in its own fullscreen Dialog window so it always composites cleanly above SurfaceView
+            if (showLog) {
                 LogPanel(onClose = { showLog = false })
             }
 
@@ -3557,79 +3557,98 @@ open class VmActivity : AppCompatActivity() {
         }
         val list = if (guestTab) guestLines else logLines
         val cs = MaterialTheme.colorScheme
-        Surface(Modifier.fillMaxSize(), color = Color(0xF5010102), contentColor = cs.onSurface) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                Column(
-                    Modifier.widthIn(max = 1040.dp).fillMaxSize()
-                        .statusBarsPadding().navigationBarsPadding().imePadding()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(R.string.log), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        IconButton(onClick = { copyLog(list.toList()) }) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.log_copy)) }
-                        IconButton(onClick = { saveZip.launch(app.aemu.core.DiagExport.suggestedName(vm)) }) {
-                            Icon(Icons.Rounded.Download, stringResource(R.string.log_export))
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = onClose,
+            properties = androidx.compose.ui.window.DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            val dView = LocalView.current
+            DisposableEffect(dView, panePos) {
+                findDialogWindow(dView)?.let { w ->
+                    w.setDimAmount(0f)
+                    if (panePos == null) {
+                        w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                    }
+                }
+                onDispose {}
+            }
+            if (panePos != null) VmDialogWindowConfig(panePos)
+            Surface(Modifier.fillMaxSize(), color = Color(0xF5010102), contentColor = cs.onSurface) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        Modifier.widthIn(max = 1040.dp).fillMaxSize()
+                            .statusBarsPadding().navigationBarsPadding().imePadding()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(stringResource(R.string.log), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            IconButton(onClick = { copyLog(list.toList()) }) { Icon(Icons.Rounded.ContentCopy, stringResource(R.string.log_copy)) }
+                            IconButton(onClick = { saveZip.launch(app.aemu.core.DiagExport.suggestedName(vm)) }) {
+                                Icon(Icons.Rounded.Download, stringResource(R.string.log_export))
+                            }
+                            Spacer(Modifier.width(4.dp))
+                            Surface(
+                                onClick = onClose,
+                                shape = CircleShape,
+                                color = cs.surfaceContainerHigh,
+                                contentColor = cs.onSurface,
+                                modifier = Modifier.size(38.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Close, stringResource(R.string.close), Modifier.size(20.dp))
+                                }
+                            }
                         }
-                        Spacer(Modifier.width(4.dp))
+                        Spacer(Modifier.height(10.dp))
+                        // One UI 8.5 capsule segmented switch
                         Surface(
-                            onClick = onClose,
                             shape = CircleShape,
-                            color = cs.surfaceContainerHigh,
-                            contentColor = cs.onSurface,
-                            modifier = Modifier.size(38.dp),
+                            color = cs.surfaceContainer,
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Close, stringResource(R.string.close), Modifier.size(20.dp))
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    // One UI 8.5 capsule segmented switch
-                    Surface(
-                        shape = CircleShape,
-                        color = cs.surfaceContainer,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Surface(
-                                onClick = { guestTab = false },
-                                shape = CircleShape,
-                                color = if (!guestTab) cs.primary else Color.Transparent,
-                                contentColor = if (!guestTab) cs.onPrimary else cs.onSurfaceVariant,
-                                modifier = Modifier.weight(1f).height(38.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.host), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Surface(
+                                    onClick = { guestTab = false },
+                                    shape = CircleShape,
+                                    color = if (!guestTab) cs.primary else Color.Transparent,
+                                    contentColor = if (!guestTab) cs.onPrimary else cs.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f).height(38.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(stringResource(R.string.host), style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                                    }
                                 }
-                            }
-                            Surface(
-                                onClick = { guestTab = true },
-                                shape = CircleShape,
-                                color = if (guestTab) cs.primary else Color.Transparent,
-                                contentColor = if (guestTab) cs.onPrimary else cs.onSurfaceVariant,
-                                modifier = Modifier.weight(1f).height(38.dp),
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(stringResource(R.string.guest_log), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Surface(
+                                    onClick = { guestTab = true },
+                                    shape = CircleShape,
+                                    color = if (guestTab) cs.primary else Color.Transparent,
+                                    contentColor = if (guestTab) cs.onPrimary else cs.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f).height(38.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(stringResource(R.string.guest_log), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                             }
                         }
-                    }
-                    Spacer(Modifier.height(10.dp))
-                    val st = rememberLazyListState()
-                    LaunchedEffect(list.size) { if (list.isNotEmpty()) st.scrollToItem(list.size - 1) }
-                    Surface(
-                        shape = RoundedCornerShape(26.dp),
-                        color = cs.surfaceContainer,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                    ) {
-                        SelectionContainer {
-                            LazyColumn(
-                                state = st,
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
-                            ) {
-                                items(list) { Text(it, style = Mono, color = Color(0xFFD6E6FF)) }
+                        Spacer(Modifier.height(10.dp))
+                        val st = rememberLazyListState()
+                        LaunchedEffect(list.size) { if (list.isNotEmpty()) st.scrollToItem(list.size - 1) }
+                        Surface(
+                            shape = RoundedCornerShape(26.dp),
+                            color = cs.surfaceContainer,
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        ) {
+                            SelectionContainer {
+                                LazyColumn(
+                                    state = st,
+                                    modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+                                ) {
+                                    items(list) { Text(it, style = Mono, color = Color(0xFFD6E6FF)) }
+                                }
                             }
                         }
                     }
