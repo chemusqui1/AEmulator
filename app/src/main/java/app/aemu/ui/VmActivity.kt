@@ -86,11 +86,11 @@ import androidx.compose.material.icons.rounded.Gamepad
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import app.aemu.ui.sesl.OutlinedTextField
 import app.aemu.ui.sesl.Slider
-import androidx.compose.material3.Switch
+import app.aemu.ui.sesl.Switch
 import android.view.ViewParent
 import android.view.Window
 import androidx.compose.runtime.CompositionLocalProvider
@@ -213,7 +213,7 @@ import app.aemu.core.GuestLog
 import app.aemu.core.GuestVm
 import app.aemu.core.NetworkType
 import app.aemu.core.GeckoModem
-import androidx.compose.material3.RadioButton
+import app.aemu.ui.sesl.RadioButton
 import app.aemu.core.ImageStore
 import app.aemu.core.GamepadProtocol
 import app.aemu.core.HostGamepad
@@ -601,7 +601,7 @@ open class VmActivity : ComponentActivity() {
         cutoutView = app.aemu.core.SkinCutoutView(this).apply { visibility = View.GONE }
         root.addView(cutoutView, FrameLayout.LayoutParams(0, 0))
         applyVmTheme()
-        val overlay = ComposeView(this).apply { setContent { AemuTheme(forceDark = true) { Overlay() } } }
+        val overlay = ComposeView(this).apply { setContent { androidx.compose.runtime.CompositionLocalProvider(LocalOneUiLook provides true) { AemuTheme(forceDark = true) { Overlay() } } } }
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         // corner grips of the resize mode: above everything, only touches that start on a grip are taken
         resizeOverlay = ScreenResizeOverlay(this).apply {
@@ -625,7 +625,7 @@ open class VmActivity : ComponentActivity() {
         root.addView(resizeOverlay, FrameLayout.LayoutParams(-1, -1))
         // the window: the tab bar on top, the machine's screen below it
         val strip = ComposeView(this).apply {
-            setContent { AemuTheme(forceDark = true) { TabBarHost() } }
+            setContent { androidx.compose.runtime.CompositionLocalProvider(LocalOneUiLook provides true) { AemuTheme(forceDark = true) { TabBarHost() } } }
         }
         tabStripView = strip
         val wrapper = android.widget.LinearLayout(this).apply {

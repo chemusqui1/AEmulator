@@ -47,6 +47,34 @@ if [ ! -f "$Q/.unpacked" ]; then
     touch "$Q/.unpacked"
 fi
 
+# Patch do_ioctl(): when running with -B 0 (guest_base == 0) under libaemu64_<api>.so,
+# pass unknown Android/device ioctls (ashmem, binder, evdev, fb, ion, dma_heap, sync)
+# directly through to safe_ioctl() so libaemu64's seccomp filter handles them.
+if ! grep -q "aemu64_ioctl_passthrough" "$Q/linux-user/syscall.c"; then
+    echo "==> patching linux-user/syscall.c for guest_base==0 ioctl passthrough"
+    python3 - "$Q/linux-user/syscall.c" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = """        if (ie->target_cmd == 0) {
+            qemu_log_mask(
+                LOG_UNIMP, "Unsupported ioctl: cmd=0x%04lx\\n", (long)cmd);
+            return -TARGET_ENOTTY;
+        }"""
+new = """        if (ie->target_cmd == 0) {
+            /* aemu64_ioctl_passthrough: with -B 0, forward Android ioctls to libaemu64 seccomp */
+            if (guest_base == 0) {
+                return get_errno(safe_ioctl(fd, (unsigned long)(unsigned int)cmd, (unsigned long)(abi_ulong)arg));
+            }
+            qemu_log_mask(
+                LOG_UNIMP, "Unsupported ioctl: cmd=0x%04lx\\n", (long)cmd);
+            return -TARGET_ENOTTY;
+        }"""
+assert old in s, "do_ioctl target block not found"
+open(p, "w").write(s.replace(old, new, 1))
+PY
+fi
+
 if [ ! -f "$Q/build/.configured" ]; then
     echo "==> configuring QEMU $QEMU_VER for x86_64-linux-musl"
     rm -rf "$Q/build" && mkdir -p "$Q/build"
@@ -57,8 +85,8 @@ if [ ! -f "$Q/build/.configured" ]; then
         --target-list=aarch64-linux-user,arm-linux-user,i386-linux-user \
         --static --enable-pie --disable-werror --disable-download \
         --disable-system --disable-tools --disable-docs --disable-guest-agent \
-        --disable-attr --disable-capstone --disable-debug-info \
-        --extra-cflags="-D_LARGEFILE64_SOURCE" \
+        --disable-capstone --disable-debug-info \
+        --extra-cflags="-O3 -march=x86_64_v3 -D_LARGEFILE64_SOURCE" \
         --extra-ldflags="-s -Wl,-z,max-page-size=16384")
     touch "$Q/build/.configured"
 fi

@@ -38,7 +38,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import app.aemu.ui.sesl.DropdownMenu
 import app.aemu.ui.sesl.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -50,7 +50,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import app.aemu.ui.sesl.OutlinedTextField
-import androidx.compose.material3.RadioButton
+import app.aemu.ui.sesl.RadioButton
 import app.aemu.ui.sesl.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text

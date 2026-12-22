@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.*
+import app.aemu.ui.sesl.AlertDialog
 import app.aemu.ui.sesl.ListItem
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
@@ -66,11 +67,18 @@ class RomCatalogActivity : androidx.appcompat.app.AppCompatActivity() {
         setContentView(R.layout.activity_catalog)
         toolbar = findViewById(R.id.toolbar_layout)
         toolbar.showNavigationButtonAsBack = true
+        toolbar.applyAdaptiveExpansion(this)
         findViewById<androidx.compose.ui.platform.ComposeView>(R.id.catalog_content).setContent {
             androidx.compose.runtime.CompositionLocalProvider(LocalSeslHost provides true) { AemuTheme { CatalogScreen(::finish, shell) } }
         }
-        // a new page (section, list) opens with the big title, as One UI does
-        lifecycleScope.launch { snapshotFlow { shell.title }.collect { toolbar.setTitle(it); toolbar.setExpanded(true, true) } }
+        // a new page (section, list) opens with the big title on phones, stays compact on laptops/tablets
+        lifecycleScope.launch {
+            snapshotFlow { shell.title }.collect {
+                toolbar.setTitle(it)
+                val cfg = resources.configuration
+                toolbar.setExpanded(cfg.screenHeightDp >= 620 && cfg.screenWidthDp < 840, true)
+            }
+        }
         lifecycleScope.launch { snapshotFlow { shell.canSubmit to shell.loading }.collect { invalidateOptionsMenu() } }
     }
 
@@ -244,8 +252,14 @@ private fun CatalogScreen(onBack: () -> Unit, shell: CatalogShell? = null) {
         })
     }) { pad ->
         key(selectedSection, selectedSub) {
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(pad), state = rememberLazyListState(),
-            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BoxWithConstraints(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.TopCenter) {
+                val wide = maxWidth >= 600.dp
+                LazyColumn(
+                    modifier = Modifier.then(if (wide) Modifier.widthIn(max = 900.dp) else Modifier).fillMaxSize(),
+                    state = rememberLazyListState(),
+                    contentPadding = PaddingValues(horizontal = if (wide) 24.dp else 16.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
             if (loading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             error?.let { problem -> item {
                 Card {
@@ -343,6 +357,7 @@ private fun CatalogScreen(onBack: () -> Unit, shell: CatalogShell? = null) {
                         item(key = "rom-$romIndex") { CatalogRomCard(rom, startDownload) }
                     }
                 }
+            }
             }
             }
         }

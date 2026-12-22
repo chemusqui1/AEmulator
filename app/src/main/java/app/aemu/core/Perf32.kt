@@ -11,10 +11,16 @@ import java.io.File
 object Perf32 {
     /** TreeFixer.wrapKkGralloc: app frames stay on the phone's GPU instead of going through guest memory twice a frame */
     const val GPU_FRAMES_OFF = "perf-gpu-frames-off"
+    /** GuestRunner.noSmc (GUEST_NO_SMC / DHD_NO_SMC): skip write-trap page faults on ARM code pages and rely on ARM cacheflush(2) */
+    const val FAST_JIT_OFF = "perf-fast-jit-off"
 
     fun gpuFrames(ctx: Context): Boolean = !File(ctx.filesDir, GPU_FRAMES_OFF).exists()
 
     fun setGpuFrames(ctx: Context, on: Boolean) = setFlag(ctx, GPU_FRAMES_OFF, !on)
+
+    fun fastJit(ctx: Context): Boolean = !File(ctx.filesDir, FAST_JIT_OFF).exists()
+
+    fun setFastJit(ctx: Context, on: Boolean) = setFlag(ctx, FAST_JIT_OFF, !on)
 
     private fun setFlag(ctx: Context, name: String, present: Boolean) {
         val f = File(ctx.filesDir, name)

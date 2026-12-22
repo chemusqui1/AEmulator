@@ -193,6 +193,7 @@ if [ ! -f "$Q/build/.configured" ]; then
         --static --enable-pie --disable-werror --disable-download \
         --disable-system --disable-tools --disable-docs --disable-guest-agent \
         --disable-attr --disable-capstone --disable-debug-info \
+        --extra-cflags="-O3 -march=x86_64_v3" \
         --extra-ldflags="-s -Wl,-z,max-page-size=16384") ||
         die "configure failed, see $Q/build/meson-logs/meson-log.txt"
     touch "$Q/build/.configured"

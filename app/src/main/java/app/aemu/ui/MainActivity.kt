@@ -31,8 +31,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ModalBottomSheet
 import app.aemu.ui.sesl.ListItem
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Checkbox
+import app.aemu.ui.sesl.RadioButton
+import app.aemu.ui.sesl.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.draw.clip
@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.material.icons.rounded.FileOpen
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -61,7 +62,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -162,6 +163,7 @@ class MainActivity : androidx.appcompat.app.AppCompatActivity() {
         })
         // Modified for OneAEmu on 2026-12-16: a One UI (SESL) ToolbarLayout around the library
         setContentView(R.layout.activity_library)
+        findViewById<dev.oneuiproject.oneui.layout.ToolbarLayout>(R.id.toolbar_layout)?.applyAdaptiveExpansion(this)
         findViewById<androidx.compose.ui.platform.ComposeView>(R.id.library_content).setContent {
             androidx.compose.runtime.CompositionLocalProvider(LocalSeslHost provides true) { AemuTheme { HomeWithTabs(model, shell) } }
         }
@@ -418,15 +420,33 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
             val gridState = rememberLazyGridState()
             val controller = remember(gridState, arranger, drag) { LibraryDragController(drag, gridState.dragHost(), arranger) }
             LibraryDragAutoScroll(controller)
-            androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                state = gridState,
-                columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(148.dp),
-                modifier = Modifier.fillMaxSize().padding(pad)
-                    .libraryDragGesture(controller) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                Modifier.fillMaxSize().padding(pad),
+                contentAlignment = Alignment.TopCenter,
             ) {
+                val wide = maxWidth >= 600.dp
+                val extraWide = maxWidth >= 840.dp
+                val minCell = when {
+                    extraWide -> 208.dp
+                    wide -> 176.dp
+                    else -> 148.dp
+                }
+                val hPad = when {
+                    extraWide -> 32.dp
+                    wide -> 20.dp
+                    else -> 16.dp
+                }
+                val gap = if (wide) 16.dp else 12.dp
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    state = gridState,
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(minCell),
+                    modifier = Modifier.then(if (extraWide) Modifier.widthIn(max = 1240.dp) else Modifier)
+                        .fillMaxSize()
+                        .libraryDragGesture(controller) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                    contentPadding = PaddingValues(start = hPad, end = hPad, top = 8.dp, bottom = 120.dp),
+                    horizontalArrangement = Arrangement.spacedBy(gap),
+                    verticalArrangement = Arrangement.spacedBy(gap),
+                ) {
                 item(span = full) { StorageAccessCard() }
                 item(span = full) {
                     AnimatedVisibility(imp.active || imp.error != null || imp.done != null) {
@@ -466,9 +486,10 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
                         }
                     }
                 }
+                }
             }
         } else {
-            Box(Modifier.fillMaxSize().padding(pad)) {
+            Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.TopCenter) {
                 if (images.isEmpty() && !imp.active) EmptyState(onHelp = { help = true })
                 if (view3d && images.isNotEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
@@ -514,7 +535,7 @@ fun Library(model: LibraryModel, shell: LibraryShell? = null) {
                     LazyColumn(
                         state = listState,
                         flingBehavior = fling,
-                        modifier = Modifier.fillMaxSize().clipToBounds()
+                        modifier = Modifier.widthIn(max = 920.dp).fillMaxSize().clipToBounds()
                             .libraryDragGesture(controller) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
                     ) {

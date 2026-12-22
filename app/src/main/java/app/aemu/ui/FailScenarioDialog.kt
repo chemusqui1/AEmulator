@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import app.aemu.ui.sesl.DropdownMenu
 import app.aemu.ui.sesl.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton

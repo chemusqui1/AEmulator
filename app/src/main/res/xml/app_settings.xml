@@ -44,6 +44,7 @@
     <!-- Added for OneAEmu, 2026-12-17: speed-ups of the 32-bit engine (Perf32) -->
     <PreferenceCategory android:key="cat_performance" android:title="@string/pf_title">
         <SwitchPreferenceCompat android:key="perf_gpu_frames" android:title="@string/pf_gpu_frames" android:summary="@string/pf_gpu_frames_sub" />
+        <SwitchPreferenceCompat android:key="perf_fast_jit" android:title="@string/pf_fast_jit" android:summary="@string/pf_fast_jit_sub" />
     </PreferenceCategory>
 
     <!-- Added for OneAEmu, 2026-12-18: a new import set up from the firmware (ImportAutoConfig) -->

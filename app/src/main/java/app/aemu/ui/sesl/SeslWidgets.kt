@@ -43,12 +43,26 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.PopupProperties
+import app.aemu.ui.LocalOneUiLook
 import app.aemu.ui.LocalSeslHost
+import app.aemu.ui.SeslCheckbox
+import app.aemu.ui.SeslRadioButton
+import app.aemu.ui.SeslSwitch
+import androidx.compose.material3.Checkbox as M3Checkbox
+import androidx.compose.material3.CheckboxColors
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.DropdownMenu as M3DropdownMenu
 import androidx.compose.material3.DropdownMenuItem as M3DropdownMenuItem
 import androidx.compose.material3.OutlinedTextField as M3OutlinedTextField
+import androidx.compose.material3.RadioButton as M3RadioButton
+import androidx.compose.material3.RadioButtonColors
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider as M3Slider
+import androidx.compose.material3.Switch as M3Switch
+import androidx.compose.material3.SwitchColors
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.TextField as M3TextField
 
 /*
@@ -97,7 +111,7 @@ fun OutlinedTextField(
     shape: Shape? = null,
     colors: TextFieldColors? = null,
 ) {
-    if (LocalSeslHost.current) {
+    if (LocalSeslHost.current || LocalOneUiLook.current) {
         // One UI form field: the label always sits above in small grey type (so an empty field never looks filled in
         // with its own label), then the text over a line, with the hint inside while it is empty
         val c = MaterialTheme.colorScheme
@@ -134,7 +148,7 @@ fun Slider(
     colors: SliderColors = SliderDefaults.colors(),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
 ) {
-    if (!LocalSeslHost.current) return M3Slider(value, onValueChange, modifier, enabled, valueRange, steps,
+    if (!(LocalSeslHost.current || LocalOneUiLook.current)) return M3Slider(value, onValueChange, modifier, enabled, valueRange, steps,
         onValueChangeFinished, colors, interactionSource)
     val c = MaterialTheme.colorScheme
     val active = if (enabled) c.primary else c.onSurface.copy(alpha = 0.38f)
@@ -169,7 +183,7 @@ fun DropdownMenu(
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val sesl = LocalSeslHost.current
+    val sesl = LocalSeslHost.current || LocalOneUiLook.current
     M3DropdownMenu(
         expanded, onDismissRequest, modifier, offset, scrollState, properties,
         shape = shape ?: if (sesl) RoundedCornerShape(26.dp) else MenuDefaults.shape,
@@ -191,7 +205,7 @@ fun DropdownMenuItem(
     contentPadding: PaddingValues = MenuDefaults.DropdownMenuItemContentPadding,
     interactionSource: MutableInteractionSource? = null,
 ) {
-    val sesl = LocalSeslHost.current
+    val sesl = LocalSeslHost.current || LocalOneUiLook.current
     // One UI pop-up menus are text only, with roomier rows
     M3DropdownMenuItem(
         if (sesl) ({ androidx.compose.material3.ProvideTextStyle(MaterialTheme.typography.bodyLarge) { text() } }) else text, onClick, if (sesl) modifier.height(52.dp) else modifier,
@@ -218,7 +232,7 @@ fun ListItem(
     tonalElevation: Dp = androidx.compose.material3.ListItemDefaults.Elevation,
     shadowElevation: Dp = androidx.compose.material3.ListItemDefaults.Elevation,
 ) {
-    if (!LocalSeslHost.current) return androidx.compose.material3.ListItem(headlineContent, modifier, overlineContent,
+    if (!(LocalSeslHost.current || LocalOneUiLook.current)) return androidx.compose.material3.ListItem(headlineContent, modifier, overlineContent,
         supportingContent, leadingContent, trailingContent, colors, tonalElevation, shadowElevation)
     val c = MaterialTheme.colorScheme
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.background(colors.containerColor)) {
@@ -264,13 +278,24 @@ fun AlertDialog(
     icon: @Composable (() -> Unit)? = null,
     title: @Composable (() -> Unit)? = null,
     text: @Composable (() -> Unit)? = null,
+    properties: DialogProperties = DialogProperties(),
 ) {
-    if (!LocalSeslHost.current) return androidx.compose.material3.AlertDialog(onDismissRequest, confirmButton, modifier,
-        dismissButton, icon, title, text)
+    if (!(LocalSeslHost.current || LocalOneUiLook.current)) return androidx.compose.material3.AlertDialog(onDismissRequest, confirmButton, modifier,
+        dismissButton, icon, title, text, properties = properties)
     val c = MaterialTheme.colorScheme
-    androidx.compose.ui.window.Dialog(onDismissRequest) {
-        androidx.compose.material3.Surface(modifier.fillMaxWidth(), shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
-            color = c.surfaceContainerHigh, contentColor = c.onSurface) {
+    val wideProps = DialogProperties(
+        dismissOnBackPress = properties.dismissOnBackPress,
+        dismissOnClickOutside = properties.dismissOnClickOutside,
+        securePolicy = properties.securePolicy,
+        usePlatformDefaultWidth = false,
+        decorFitsSystemWindows = properties.decorFitsSystemWindows,
+    )
+    androidx.compose.ui.window.Dialog(onDismissRequest, properties = wideProps) {
+        androidx.compose.material3.Surface(
+            modifier.padding(horizontal = 24.dp, vertical = 24.dp).widthIn(max = 520.dp).fillMaxWidth(),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(26.dp),
+            color = c.surfaceContainerHigh, contentColor = c.onSurface,
+        ) {
             androidx.compose.foundation.layout.Column(Modifier.padding(top = 24.dp, bottom = 8.dp)) {
                 if (title != null) Box(Modifier.padding(horizontal = 24.dp).padding(bottom = 12.dp)) {
                     androidx.compose.runtime.CompositionLocalProvider(LocalTextStyle provides MaterialTheme.typography.titleLarge.copy(
@@ -293,5 +318,57 @@ fun AlertDialog(
                 }
             }
         }
+    }
+}
+
+/** Drop-in Switch: uses SESL's native SwitchCompat under AppCompat One UI hosts, and Material 3 elsewhere. */
+@Composable
+fun Switch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    thumbContent: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    colors: SwitchColors = SwitchDefaults.colors(),
+    interactionSource: MutableInteractionSource? = null,
+) {
+    if (LocalSeslHost.current && onCheckedChange != null && thumbContent == null) {
+        SeslSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, modifier = modifier)
+    } else {
+        M3Switch(checked, onCheckedChange, modifier, thumbContent, enabled, colors, interactionSource)
+    }
+}
+
+/** Drop-in Checkbox: uses SESL's native AppCompatCheckBox under AppCompat One UI hosts, and Material 3 elsewhere. */
+@Composable
+fun Checkbox(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: CheckboxColors = CheckboxDefaults.colors(),
+    interactionSource: MutableInteractionSource? = null,
+) {
+    if (LocalSeslHost.current) {
+        SeslCheckbox(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, modifier = modifier)
+    } else {
+        M3Checkbox(checked, onCheckedChange, modifier, enabled, colors, interactionSource)
+    }
+}
+
+/** Drop-in RadioButton: uses SESL's native AppCompatRadioButton under AppCompat One UI hosts, and Material 3 elsewhere. */
+@Composable
+fun RadioButton(
+    selected: Boolean,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: RadioButtonColors = RadioButtonDefaults.colors(),
+    interactionSource: MutableInteractionSource? = null,
+) {
+    if (LocalSeslHost.current) {
+        SeslRadioButton(selected = selected, onClick = onClick, enabled = enabled, modifier = modifier)
+    } else {
+        M3RadioButton(selected, onClick, modifier, enabled, colors, interactionSource)
     }
 }

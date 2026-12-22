@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,7 +45,7 @@ import app.aemu.ui.sesl.OutlinedTextField
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontWeight
 import app.aemu.ui.sesl.Slider
-import androidx.compose.material3.Switch
+import app.aemu.ui.sesl.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.onFocusChanged
@@ -122,7 +123,7 @@ import app.aemu.core.VmDataReset
 import app.aemu.core.ImageStore
 import app.aemu.core.RefreshRate
 import app.aemu.core.ResolutionPreset
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
@@ -625,11 +626,21 @@ internal fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSe
             else listOf(selectedCategory)
         val interop = androidx.compose.ui.platform.rememberNestedScrollInteropConnection()
         androidx.compose.runtime.CompositionLocalProvider(LocalInSeslGroup provides true) {
-            Column(Modifier.fillMaxSize().nestedScroll(interop).verticalScroll(scrollState)
-                .padding(start = 10.dp, end = 10.dp, top = 12.dp).navigationBarsPadding().imePadding()) {
-                // the tab already names the category, so its group has no title of its own
-                categories.forEach { c -> SeslGroup(if (categories.size > 1) stringResource(c.titleRes) else null) { RenderCategoryContent(c) } }
-                Spacer(Modifier.height(24.dp))
+            androidx.compose.foundation.layout.BoxWithConstraints(
+                Modifier.fillMaxSize(),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                val wide = maxWidth >= 600.dp
+                val hPad = if (wide) 24.dp else 10.dp
+                Column(
+                    Modifier.then(if (wide) Modifier.widthIn(max = 860.dp) else Modifier)
+                        .fillMaxSize().nestedScroll(interop).verticalScroll(scrollState)
+                        .padding(start = hPad, end = hPad, top = 12.dp).navigationBarsPadding().imePadding()
+                ) {
+                    // the tab already names the category, so its group has no title of its own
+                    categories.forEach { c -> SeslGroup(if (categories.size > 1) stringResource(c.titleRes) else null) { RenderCategoryContent(c) } }
+                    Spacer(Modifier.height(24.dp))
+                }
             }
         }
     } else if (isExpanded) {

@@ -44,6 +44,7 @@ static inline long aemu_nr_to_x86(long nr) {
     case 17:  return 79;  // getcwd
     case 19:  return 290; // eventfd2
     case 21:  return 233; // epoll_ctl
+    case 22:  return 281; // epoll_pwait
     case 23:  return 32;  // dup
     case 24:  return 292; // dup3
     case 25:  return 72;  // fcntl
@@ -89,6 +90,7 @@ static inline long aemu_nr_to_x86(long nr) {
     case 93:  return 60;  // exit
     case 94:  return 231; // exit_group
     case 97:  return 272; // unshare
+    case 98:  return 202; // futex
     case 101: return 35;  // nanosleep
     case 107: return 222; // timer_create
     case 113: return 228; // clock_gettime
@@ -138,6 +140,7 @@ static inline long aemu_nr_to_x86(long nr) {
     case 210: return 48;  // shutdown
     case 211: return 46;  // sendmsg
     case 212: return 47;  // recvmsg
+    case 214: return 12;  // brk
     case 215: return 11;  // munmap
     case 220: return 56;  // clone
     case 221: return 59;  // execve

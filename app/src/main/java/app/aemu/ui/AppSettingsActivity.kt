@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog as ComposeAlertDialog
+import app.aemu.ui.sesl.AlertDialog as ComposeAlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -83,6 +83,7 @@ class AppSettingsActivity : AppCompatActivity() {
         findViewById<ToolbarLayout>(R.id.toolbar_layout).apply {
             setTitle(getString(R.string.settings))
             showNavigationButtonAsBack = true
+            applyAdaptiveExpansion(this@AppSettingsActivity)
         }
         findViewById<ComposeView>(R.id.compose_layer).setContent {
             androidx.compose.runtime.CompositionLocalProvider(LocalSeslHost provides true) { AemuTheme {
@@ -112,6 +113,7 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
         "pad_rumble" -> host().padRumble
         "cap_logs" -> app.aemu.core.LogCap.enabled(ctx)
         "perf_gpu_frames" -> app.aemu.core.Perf32.gpuFrames(ctx)
+        "perf_fast_jit" -> app.aemu.core.Perf32.fastJit(ctx)
         "import_space_check" -> AppPrefs.importSpaceCheck(ctx)
         "import_auto_config" -> AppPrefs.importAutoConfig(ctx)
         "dynamic" -> AppPrefs.dynamicColor(ctx)
@@ -138,6 +140,7 @@ private class AppPrefsStore(private val ctx: Context, private val changed: (Stri
             "pad_rumble" -> AppPrefs.setHostUiOptions(ctx, host().copy(padRumble = value))
             "cap_logs" -> app.aemu.core.LogCap.setEnabled(ctx, value)
             "perf_gpu_frames" -> app.aemu.core.Perf32.setGpuFrames(ctx, value)
+            "perf_fast_jit" -> app.aemu.core.Perf32.setFastJit(ctx, value)
             "import_space_check" -> AppPrefs.setImportSpaceCheck(ctx, value)
             "import_auto_config" -> AppPrefs.setImportAutoConfig(ctx, value)
             "dynamic" -> AppPrefs.setDynamicColor(ctx, value)

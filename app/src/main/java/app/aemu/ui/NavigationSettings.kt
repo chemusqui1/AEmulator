@@ -2,6 +2,7 @@ package app.aemu.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
+import app.aemu.ui.sesl.Checkbox
 import app.aemu.ui.sesl.Slider
 import app.aemu.ui.sesl.ListItem
 import androidx.compose.foundation.clickable

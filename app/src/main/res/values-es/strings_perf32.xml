@@ -4,5 +4,7 @@
     <string name="pf_title">Rendimiento</string>
     <string name="pf_gpu_frames">Fotogramas de las apps en la GPU (32 bits)</string>
     <string name="pf_gpu_frames_sub">De Android 4.4 a 5.1, cada fotograma pasa al sistema sin copiarse a la memoria del invitado. Desactívalo si un sistema muestra ventanas en negro. Se aplica al volver a arrancar.</string>
+    <string name="pf_fast_jit">Traducción ARM rápida (solo cacheflush)</string>
+    <string name="pf_fast_jit_sub">Evita las trampas de escritura en páginas de código ARM traducido y limpia traducciones solo con cacheflush/mprotect (DHD_NO_SMC). Acelera Android 2.x–7.x ARM tanto en ARM64 como en x86_64. Desactívalo si alguna app antigua falla.</string>
     <string name="pf_resolution_warning">Con 1080p o más el sistema invitado va más lento, sobre todo los antiguos. Si alguno va a tirones, prueba con 720×1280.</string>
 </resources>

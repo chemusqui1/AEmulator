@@ -45,40 +45,40 @@ log "libaemuhost.so"
 
 # 2. libdhdrun_kk.so & libdhdrun_gb.so (guest process launcher)
 log "libdhdrun_kk.so & libdhdrun_gb.so"
-"$CC" --target=x86_64-linux-android26 -O2 -Wall -fPIE -pie $PAGE \
+"$CC" --target=x86_64-linux-android26 -O3 -march=x86-64-v3 -Wall -fPIE -pie $PAGE \
     -o "$OUT/libdhdrun_kk.so" "$HERE/hostjni/dhdrun.c"
 "$STRIP" "$OUT/libdhdrun_kk.so"
 cp -f "$OUT/libdhdrun_kk.so" "$OUT/libdhdrun_gb.so"
 
 # 3. libdhdslot.so (slot runner JNI library)
 log "libdhdslot.so"
-"$CC" --target=x86_64-linux-android26 -O2 -Wall -fPIC -shared $PAGE -Wl,-soname,libdhdslot.so \
+"$CC" --target=x86_64-linux-android26 -O3 -march=x86-64-v3 -Wall -fPIC -shared $PAGE -Wl,-soname,libdhdslot.so \
     -o "$OUT/libdhdslot.so" "$HERE/hostjni/slot.c" -llog
 "$STRIP" "$OUT/libdhdslot.so"
 
 # 4. libbinderd_kk.so (open-source KK binder daemon)
 log "libbinderd_kk.so"
-"$CC" --target=x86_64-linux-android26 -O2 -Wall -fPIE -pie $PAGE \
+"$CC" --target=x86_64-linux-android26 -O3 -march=x86-64-v3 -Wall -fPIE -pie $PAGE \
     -o "$OUT/libbinderd_kk.so" "$HERE/binderd_kk/binderd_kk.c"
 "$STRIP" "$OUT/libbinderd_kk.so"
 
 # 5. libaemugl.so (open GLES bridge host renderer)
 log "libaemugl.so"
-"$CC" --target=x86_64-linux-android29 -O2 -fPIC -shared -Wall -Wno-unused-function $PAGE \
+"$CC" --target=x86_64-linux-android29 -O3 -march=x86-64-v3 -fPIC -shared -Wall -Wno-unused-function $PAGE \
     -Wl,-soname,libaemugl.so \
     -o "$OUT/libaemugl.so" "$HERE/glbridge/host.c" -lEGL -lGLESv3 -llog -lnativewindow -landroid
 "$STRIP" "$OUT/libaemugl.so"
 
 # 6. libaemuvk.so (Vulkan bridge host renderer)
 log "libaemuvk.so"
-"$CC" --target=x86_64-linux-android26 -O2 -fPIC -shared -fvisibility=hidden -Wall -Wno-unused-function $PAGE \
+"$CC" --target=x86_64-linux-android26 -O3 -march=x86-64-v3 -fPIC -shared -fvisibility=hidden -Wall -Wno-unused-function $PAGE \
     -Wl,-soname,libaemuvk.so \
     -o "$OUT/libaemuvk.so" "$HERE/vkbridge/host.c" -ldl -llog
 "$STRIP" "$OUT/libaemuvk.so"
 
 # 7. libaemuvideohost.so (host H.264 MediaCodec decoder daemon)
 log "libaemuvideohost.so"
-"$CC" --target=x86_64-linux-android29 -O2 -Wall -Wextra -Werror -fPIE -pie $PAGE \
+"$CC" --target=x86_64-linux-android29 -O3 -march=x86-64-v3 -Wall -Wextra -Werror -fPIE -pie $PAGE \
     -o "$OUT/libaemuvideohost.so" "$HERE/videobridge/host_decode.c" -lmediandk -ldl
 "$STRIP" "$OUT/libaemuvideohost.so"
 

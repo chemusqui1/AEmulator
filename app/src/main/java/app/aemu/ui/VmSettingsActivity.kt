@@ -37,6 +37,7 @@ class VmSettingsActivity : AppCompatActivity() {
         val toolbar = findViewById<ToolbarLayout>(R.id.toolbar_layout)
         toolbar.setTitle(getString(R.string.settings))
         toolbar.showNavigationButtonAsBack = true
+        toolbar.applyAdaptiveExpansion(this)
 
         val tabs = findViewById<TabLayout>(R.id.tabs)
         // no "All" tab here: one long page of every setting was hard to find anything in, each tab stays short

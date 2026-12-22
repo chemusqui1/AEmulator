@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -41,6 +42,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 /** True under a SESL (AppCompat + OneUITheme) activity: SESL widgets can be inflated from its context. */
 val LocalSeslHost = compositionLocalOf { false }
 
+/** True whenever Compose widgets (dialogs, menus, sliders, text fields, list items) should use the One UI look. */
+val LocalOneUiLook = compositionLocalOf { false }
+
+/**
+ * On large / landscape screens (GoogleBook, tablets, desktop windowing), start with the collapsing One UI app bar
+ * collapsed so the extended title does not consume 30%+ of vertical space while keeping it expandable by scrolling.
+ */
+fun dev.oneuiproject.oneui.layout.ToolbarLayout.applyAdaptiveExpansion(activity: android.app.Activity) {
+    val cfg = activity.resources.configuration
+    val compactHeight = cfg.screenHeightDp < 620 || cfg.screenWidthDp >= 840
+    if (compactHeight) setExpanded(false, false)
+}
+
 /** True inside a [SeslGroup]: the group shows the section title, so the content does not repeat it. */
 val LocalInSeslGroup = compositionLocalOf { false }
 
@@ -60,9 +74,10 @@ fun SeslGroup(title: String?, content: @Composable ColumnScope.() -> Unit) {
 
 /** SESL's own switch (androidx.appcompat.widget.SwitchCompat from sesl-appcompat) in a Compose row. */
 @Composable
-fun SeslSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true) {
+fun SeslSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Boolean = true, modifier: Modifier = Modifier) {
     val change by rememberUpdatedState(onCheckedChange)
     AndroidView(
+        modifier = modifier,
         factory = { ctx ->
             androidx.appcompat.widget.SwitchCompat(ctx).apply {
                 // tag = the state Compose last asked for; only a change away from it is the user's
@@ -73,6 +88,45 @@ fun SeslSwitch(checked: Boolean, onCheckedChange: (Boolean) -> Unit, enabled: Bo
             v.tag = checked
             if (v.isChecked != checked) v.isChecked = checked
             v.isEnabled = enabled
+        },
+    )
+}
+
+/** SESL's own checkbox (androidx.appcompat.widget.AppCompatCheckBox from sesl-appcompat) in Compose. */
+@Composable
+fun SeslCheckbox(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    val change by rememberUpdatedState(onCheckedChange)
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            androidx.appcompat.widget.AppCompatCheckBox(ctx).apply {
+                setOnCheckedChangeListener { v, on -> if (on != v.tag) change?.invoke(on) }
+            }
+        },
+        update = { v ->
+            v.tag = checked
+            if (v.isChecked != checked) v.isChecked = checked
+            v.isEnabled = enabled
+            v.isClickable = onCheckedChange != null
+        },
+    )
+}
+
+/** SESL's own radio button (androidx.appcompat.widget.AppCompatRadioButton from sesl-appcompat) in Compose. */
+@Composable
+fun SeslRadioButton(selected: Boolean, onClick: (() -> Unit)?, enabled: Boolean = true, modifier: Modifier = Modifier) {
+    val click by rememberUpdatedState(onClick)
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            androidx.appcompat.widget.AppCompatRadioButton(ctx).apply {
+                setOnClickListener { click?.invoke() }
+            }
+        },
+        update = { v ->
+            if (v.isChecked != selected) v.isChecked = selected
+            v.isEnabled = enabled
+            v.isClickable = onClick != null
         },
     )
 }
@@ -195,19 +249,25 @@ fun SeslFullScreen(title: String, onBack: () -> Unit, content: @Composable Colum
             androidx.compose.material3.Icon(back, stringResource(R.string.back), Modifier.size(24.dp), tint = onBg)
         }
         androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().navigationBarsPadding().imePadding()) {
-                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(200.dp),
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 600.dp
+            val titleHeight = if (wide) 120.dp else 200.dp
+            val wideHeaderPx = with(density) { (titleHeight + 56.dp).toPx() }
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).statusBarsPadding().navigationBarsPadding().imePadding(),
+                horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(titleHeight),
                     contentAlignment = androidx.compose.ui.Alignment.Center) {
-                    Text(title, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.SemiBold, color = onBg,
+                    Text(title, fontSize = if (wide) 28.sp else 32.sp, lineHeight = if (wide) 36.sp else 40.sp,
+                        fontWeight = FontWeight.SemiBold, color = onBg,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp)
-                            .graphicsLayer { alpha = (1f - scroll.value / (headerPx * 0.6f)).coerceIn(0f, 1f) })
+                            .graphicsLayer { alpha = (1f - scroll.value / (wideHeaderPx * 0.6f)).coerceIn(0f, 1f) })
                 }
                 Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) { BackButton() }
-                Column(Modifier.padding(horizontal = 10.dp)) { content() }
+                Column(Modifier.then(if (wide) Modifier.widthIn(max = 860.dp) else Modifier)
+                    .fillMaxWidth().padding(horizontal = if (wide) 24.dp else 10.dp)) { content() }
             }
-            val pinned = ((scroll.value - headerPx * 0.8f) / (headerPx * 0.2f)).coerceIn(0f, 1f)
+            val pinned = ((scroll.value - wideHeaderPx * 0.8f) / (wideHeaderPx * 0.2f)).coerceIn(0f, 1f)
             if (pinned > 0f) Row(Modifier.fillMaxWidth().graphicsLayer { alpha = pinned }
                 .background(MaterialTheme.colorScheme.background).statusBarsPadding().height(56.dp).padding(horizontal = 4.dp),
                 verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {

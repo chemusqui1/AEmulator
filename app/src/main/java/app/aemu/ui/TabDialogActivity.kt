@@ -11,7 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.AlertDialog
+import app.aemu.ui.sesl.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,7 +53,7 @@ class TabDialogActivity : ComponentActivity() {
         receiver = rx
         val filter = IntentFilter(TabRegistry.ACTION_CHANGED)
         if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(rx, filter, Context.RECEIVER_NOT_EXPORTED) else registerReceiver(rx, filter)
-        setContent { AemuTheme(forceDark = true) { Content() } }
+        setContent { androidx.compose.runtime.CompositionLocalProvider(LocalOneUiLook provides true) { AemuTheme(forceDark = true) { Content() } } }
     }
 
     /** the tab is not what the dialog was about any more (closed, split, or joined): the dialog would be out of date */

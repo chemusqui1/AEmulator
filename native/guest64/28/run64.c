@@ -2519,6 +2519,14 @@ static void install_filter(void) {
     f[n++] = LD(12); f[n++] = JEQ(IMAGE_HI, 0, L_NR);          // calls made from this image pass
     f[n++] = LD(8);  f[n++] = JGE(IMAGE_SPAN, L_NR, L_ALLOW);
     AT(L_NR); f[n++] = LD(0);
+    // Hot-syscall fast-path (applies to both aarch64 and x86_64 hosts): skip ~140+ linear checks on the hottest syscalls.
+    f[n++] = JEQ(98 /* futex */, L_ALLOW, 0);
+    f[n++] = JEQ(113 /* clock_gettime */, L_ALLOW, 0);
+    f[n++] = JEQ(22 /* epoll_pwait */, L_ALLOW, 0);
+    f[n++] = JEQ(178 /* gettid */, L_ALLOW, 0);
+    f[n++] = JEQ(124 /* sched_yield */, L_ALLOW, 0);
+    f[n++] = JEQ(214 /* brk */, L_ALLOW, 0);
+    f[n++] = JEQ(67 /* pread64 */, L_ALLOW, 0);
 #ifdef __x86_64__
     int leg_start = n;
     for (u64 i = 0; i < sizeof aemu_x86_legacy_nrs / sizeof aemu_x86_legacy_nrs[0]; i++)
